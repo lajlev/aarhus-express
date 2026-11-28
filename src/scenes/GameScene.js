@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import { GameAudio } from '../audio/GameAudio.js';
 import { PX } from '../config.js';
 import { bus, EV, listen, pager } from '../core/events.js';
-import { opt, REALISTIC } from '../core/options.js';
+import { opt } from '../core/options.js';
 import { GamblingSystem } from '../systems/gambling/GamblingSystem.js';
 import { session, writeSave } from '../core/state.js';
 import { clamp, lerp, pick } from '../core/math.js';
@@ -21,6 +21,7 @@ import { Player } from '../entities/Player.js';
 import { TrafficSystem } from '../systems/TrafficSystem.js';
 import { PoliceSystem } from '../systems/PoliceSystem.js';
 import { MissionSystem } from '../systems/MissionSystem.js';
+import { RoadsideSystem } from '../systems/RoadsideSystem.js';
 import { EconomySystem } from '../systems/EconomySystem.js';
 import { planFrame, seedSimClock, simNow } from '../core/timescale.js';
 
@@ -34,7 +35,7 @@ import { planFrame, seedSimClock, simNow } from '../core/timescale.js';
  * @property {Vehicle[]} vehicles  live registry (read-only outside GameScene; use spawn/remove)
  * @property {(type:string,x:number,y:number,opts?:object)=>Vehicle} spawnVehicle
  * @property {(v:Vehicle)=>void} removeVehicle
- * @property {object} systems      { traffic, police, missions, economy }
+ * @property {object} systems      { traffic, roadside, police, missions, economy }
  * @property {object|null} home    world.home: { id, name, street, district, x, y (door), bx, by, angle, parkX, parkY } (data/home.js)
  * @property {object} options      state.options { theft, criminalMissions, mayhem } (read through core/options.js)
  * @property {Effects} effects
@@ -113,9 +114,10 @@ export class GameScene extends Phaser.Scene {
     sys.police = new PoliceSystem(this.ctx);
     sys.missions = new MissionSystem(this.ctx);
     sys.traffic = new TrafficSystem(this.ctx);
+    sys.roadside = new RoadsideSystem(this.ctx);
     sys.gambling = opt('gambling') ? new GamblingSystem(this.ctx) : null; // gambling option: scratch cards, slots, betting (money only)
     this.systems = sys;
-    this.systemOrder = [sys.traffic, sys.police, sys.missions, sys.economy, ...(sys.gambling ? [sys.gambling] : [])];
+    this.systemOrder = [sys.traffic, sys.roadside, sys.police, sys.missions, sys.economy, ...(sys.gambling ? [sys.gambling] : [])];
 
     this.audio = new GameAudio(this.ctx);
     if (startAtHome) this._spawnOwnedAtHome(home); else this._spawnStarterVehicle(free.x, free.y);
@@ -197,7 +199,6 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------- events ----------------
   _wireEvents() {
-    listen(this, EV.VEHICLE_BROKEN, (e) => this._onBroken(e));
     listen(this, EV.PLAYER_ENTERED_VEHICLE, ({ vehicle }) => this._follow(vehicle.sprite));
     listen(this, EV.PLAYER_EXITED_VEHICLE, () => this._follow(this.player.sprite));
     listen(this, EV.VEHICLE_DESTROYED, ({ vehicle, x, y, cause }) => {
@@ -229,52 +230,6 @@ export class GameScene extends Phaser.Scene {
     });
     listen(this, EV.REQUEST_SAVE, () => this.save());
     listen(this, EV.OPEN_OVERLAY, ({ mode }) => this.openOverlay(mode));
-  }
-
-  /**
-   * Mayhem OFF: a vehicle hit 0 health and is "broken down" (smoking, undriveable).
-   *  - the player's own / rented / job vehicle: pager offers a tow; after REALISTIC.towDelaySec the fee
-   *    REALISTIC.towFee is charged ONCE (REQUEST_PAY reason 'tow') and the vehicle is respawned repaired: at the
-   *    home door if it is owned, otherwise next to the player. EV.VEHICLE_TOWED is emitted.
-   *  - any other (AI/parked) vehicle just stays broken and is removed after 30 s, no fee.
-   * HOME & VEHICLES specialist: replace the flat fee / timer with a proper tow service if wanted.
-   */
-  _onBroken({ vehicle: v, mine }) {
-    if (!mine) {
-      this.time.delayedCall(30000, () => { if (!v.destroyed && v.driver !== 'player' && v.state === 'broken') this.removeVehicle(v); });
-      return;
-    }
-    if (v._towing) return; // fee charged once per breakdown
-    if (v.jobVehicle) {
-      // taxi / bus shift vehicle: the shift ends, the company deals with the vehicle
-      this.systems.missions?.careers?.abortShift('vehicle broke down');
-      pager('Your shift vehicle broke down. The company tows it away and the shift is over.', 'warn', 'Dispatch');
-      this.time.delayedCall(6000, () => { if (!v.destroyed) { if (this.player.vehicle === v) this.player.exitVehicle(); this.removeVehicle(v); } });
-      if (!v.owned && v.rentedBy !== 'player') return;
-    }
-    v._towing = true;
-    const fee = REALISTIC.towFee, secs = REALISTIC.towDelaySec;
-    pager(`Your ${v.def.name.toLowerCase()} broke down. A tow truck is on its way (kr ${fee}).`, 'warn', 'Tow service');
-    this.time.delayedCall(secs * 1000, () => {
-      if (v.destroyed || v.state !== 'broken') { v._towing = false; return; }
-      const p = this.player;
-      if (p.vehicle === v) p.exitVehicle();
-      let x, y, angle = v.angle;
-      const home = this.world.home;
-      if (v.owned && home) {
-        const s = this.world.findFreeSpot(home.parkX, home.parkY, 160); x = s.x; y = s.y; angle = home.angle + Math.PI / 2;
-      } else {
-        const g = this.world.drive, n = g.nearest(p.px, p.py, 120 * PX);
-        const s = this.world.findFreeSpot(n >= 0 ? g.x[n] : p.px, n >= 0 ? g.y[n] : p.py, 160); x = s.x; y = s.y;
-      }
-      v.x = x; v.y = y; v.angle = angle;
-      v.repair();
-      v.sprite.setPosition(x, y).setRotation(angle);
-      v._towing = false;
-      bus.emit(EV.REQUEST_PAY, { amount: -fee, reason: 'tow' });
-      bus.emit(EV.VEHICLE_TOWED, { vehicle: v, fee, x, y, home: !!(v.owned && home) });
-      pager(v.owned && home ? 'Towed and repaired. It is back at your door.' : 'Towed and repaired. It is waiting nearby.', 'info', 'Tow service');
-    });
   }
 
   _respawnAt(landmarkId, where) {
@@ -336,6 +291,7 @@ export class GameScene extends Phaser.Scene {
       const now = simNow() - (p.n - 1 - i) * p.dt * 1000;
       for (const s of this.systemOrder) s.update(dt, now);
     }
+    this.systems.roadside.draw(simNow());
     this._updatePrompt();
     this._updateCamera(p.total);
     this.mapRenderer.update(this.cameras.main);
@@ -346,6 +302,7 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     let text = null;
     if (p.dead) text = null;
+    else if (p.vehicle?.state === 'broken' && (p.vehicle.owned || p.vehicle.rentedBy)) text = 'Vehicle disabled · J → SOS for recovery';
     else if (p.vehicle) text = p.vehicle.speedMps < 3 ? `[E] Get out of the ${p.vehicle.def.name.toLowerCase()}` : null;
     else {
       const v = p.nearestVehicle(this.vehicles);

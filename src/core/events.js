@@ -12,8 +12,8 @@ export const EV = {
   VEHICLE_STOLEN: 'vehicle:stolen', //               { vehicle, method: 'carjack'|'parked', driverEjected: boolean }
   VEHICLE_DAMAGED: 'vehicle:damaged', //             { vehicle, amount, impact, other: Vehicle|null }
   VEHICLE_DESTROYED: 'vehicle:destroyed', //         { vehicle, x, y, cause: 'explosion'|'sunk' }
-  VEHICLE_BROKEN: 'vehicle:broken', //              { vehicle, mine }  mayhem OFF: health hit 0, the car is "broken down" (smoking, undriveable) instead of exploding; mine = player's own/rented/job vehicle
-  VEHICLE_TOWED: 'vehicle:towed', //                { vehicle, fee, x, y, home }  a broken vehicle was towed and respawned repaired (fee charged once via REQUEST_PAY 'tow')
+  VEHICLE_BROKEN: 'vehicle:broken', //              { vehicle, mine } mechanical failure or zero-health collision with mayhem off
+  VEHICLE_TOWED: 'vehicle:towed', //                { vehicle, fee, x, y, home } player vehicle recovered; any fee is billed on dispatch
   PLAYER_DAMAGED: 'player:damaged', //               { amount, source }
   PLAYER_DIED: 'player:died', //                     { x, y, cause }
   PLAYER_RESPAWNED: 'player:respawned', //           { x, y, where: 'hospital'|'police' }

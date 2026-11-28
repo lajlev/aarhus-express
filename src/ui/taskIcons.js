@@ -32,6 +32,15 @@ export function drawTaskIcon(g, type, x, y, r, opts = {}) {
       g.fillStyle(INK, a).fillRect(x - r * 0.85, y - r * 0.35, r * 1.7, r * 0.4);
       break;
     }
+    case 'tow': {
+      g.fillCircle(x, y, r).strokeCircle(x, y, r);
+      g.lineStyle(lw, 0x8e1c16, a);
+      for (let i = 0; i < 10; i++) {
+        const angle = Math.PI * 2 * i / 10;
+        g.beginPath().arc(x, y, r * 0.58, angle, angle + 0.43, false).strokePath();
+      }
+      break;
+    }
     case 'event': {
       const pts = [];
       for (let i = 0; i < 8; i++) { const ang = (Math.PI / 4) * i - Math.PI / 2, rr = i % 2 ? r * 0.5 : r * 1.25; pts.push({ x: x + Math.cos(ang) * rr, y: y + Math.sin(ang) * rr }); }

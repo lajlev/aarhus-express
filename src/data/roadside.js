@@ -1,0 +1,17 @@
+export const SOS = {
+  name: 'SOS Dansk Autohjælp',
+  depot: 'containerhavn',
+  depotName: 'Aarhus Havn depot',
+  fee: 300,
+  responseSeconds: 6,
+  pay: 240,
+  towsPerShift: 3,
+  hookSeconds: 1.5,
+  stopSpeed: 1,
+  pickupRangeM: 9,
+  depotRangeM: 14,
+  npcInterval: [55, 95],
+  npcLifetime: 210,
+  maxIncidents: 3,
+  drivingInterval: [18 * 60, 30 * 60],
+};

@@ -2,6 +2,7 @@ import { chromium } from 'playwright-core';
 import { existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
+import { enterShiftVehicle, stopAtCourierMarker } from '../lib/game.mjs';
 import { speedUp } from '../lib/speed.mjs';
 const url = process.argv[2] || process.env.TEST_URL || 'http://127.0.0.1:4173/';
 const OUT = (process.env.SHOTS_DIR || 'screenshots/test/legacy') + '/';
@@ -35,12 +36,8 @@ await page.screenshot({ path: OUT + 'app-courier.png' });
 const money0 = await G(() => window.__game.scene.getScene('Game').ctx.state.money);
 await press('Enter'); await wait(500);
 note('courier job', await G(() => { const j = window.__game.scene.getScene('Game').ctx.state.job; return j && { title: j.title, limit: j.timeLimit, reward: j.reward, stages: j.stages.map((s) => s.name) }; }));
-const tp = async (x, y) => G(([x, y]) => { const g = window.__game.scene.getScene('Game'); g.player.x = x; g.player.y = y; }, [x, y]);
-for (let st = 0; st < 2; st++) {
-  const s = await G((st) => { const j = window.__game.scene.getScene('Game').ctx.state.job; return j && j.stages[st]; }, st);
-  if (!s) break;
-  await tp(s.x, s.y); await wait(2600);
-}
+await stopAtCourierMarker(page, 0);
+await stopAtCourierMarker(page, 1);
 await page.screenshot({ path: OUT + 'courier-done.png' });
 note('courier after', await G(() => { const g = window.__game.scene.getScene('Game'); return { job: !!g.ctx.state.job, money: g.ctx.state.money, jobs: g.ctx.state.jobs.courier }; }));
 note('money0', money0);
@@ -53,8 +50,8 @@ await page.screenshot({ path: OUT + 'app-taxi-signed.png' });
 await press('Enter'); await wait(800); // start shift (closes)
 note('scenes', await G(() => window.__game.scene.getScenes(true).map((s) => s.scene.key)));
 note('taxi shift', await G(() => { const g = window.__game.scene.getScene('Game'); const s = g.ctx.systems.missions.careers.taxi.shift; return s && { stage: s.stage, stand: s.stand, v: [Math.round(s.vehicle.x), Math.round(s.vehicle.y)] }; }));
-await G(() => { const g = window.__game.scene.getScene('Game'); const s = g.ctx.systems.missions.careers.taxi.shift; const p = s.vehicle.exitPoint(); g.player.x = p.x; g.player.y = p.y; });
-await wait(300); await press('e', 100); await wait(800);
+await enterShiftVehicle(page, 'taxi');
+await wait(800);
 note('dbg', await G(() => { const g = window.__game.scene.getScene('Game'); const s = g.ctx.systems.missions.careers.taxi.shift; const v = s.vehicle; return { paused: g.scene.isPaused('Game'), pl: [g.player.x, g.player.y], v: [v.x, v.y], usable: v.playerUsable, jv: v.jobVehicle, driver: v.driver, inList: g.vehicles.includes(v), state: v.state, ov: g.scene.isActive('JobApp') }; }));
 note('in taxi', await G(() => { const g = window.__game.scene.getScene('Game'); return { in: g.player.vehicle?.type, stage: g.ctx.systems.missions.careers.taxi.shift?.stage }; }));
 await page.waitForFunction(() => window.__game.scene.getScene('Game').ctx.systems.missions.offer || window.__game.scene.getScene('Game').ctx.state.job, null, { timeout: 30000 });
@@ -87,8 +84,8 @@ await press('Enter'); await wait(300); // sign up
 await page.screenshot({ path: OUT + 'app-bus-routes.png' });
 await press('Enter'); await wait(1000); // first route
 note('bus shift', await G(() => { const g = window.__game.scene.getScene('Game'); const s = g.ctx.systems.missions.careers.bus.shift; return s && { route: s.route, stops: s.stops.map((x) => x.name), sched: s.sched.map(Math.round), type: s.vehicle.type, len: s.vehicle.def.length }; }));
-await G(() => { const g = window.__game.scene.getScene('Game'); const s = g.ctx.systems.missions.careers.bus.shift; const p = s.vehicle.exitPoint(); g.player.x = p.x; g.player.y = p.y; });
-await wait(300); await press('e', 100); await wait(1000);
+await enterShiftVehicle(page, 'bus');
+await wait(1000);
 note('in bus', await G(() => { const g = window.__game.scene.getScene('Game'); return { in: g.player.vehicle?.type, stage: g.ctx.state.job?.stageIndex }; }));
 const moveBus = async (x, y) => G(([x, y]) => { const v = window.__game.scene.getScene('Game').player.vehicle; v.x = x; v.y = y; v.vx = 0; v.vy = 0; }, [x, y]);
 for (let i = 1; i <= 3; i++) {

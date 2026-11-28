@@ -433,7 +433,7 @@ export class OverlayScene extends Phaser.Scene {
       g.fillStyle(c, 1).fillCircle(48, ly, 5);
       this._t(62, ly, l, { size: 14, oy: 0.5, color: S.muted });
     });
-    const tl = [['gig', 'Street gig'], ['courier', 'Courier order'], ['taxi', 'Taxi stand / hail'], ['bus', 'Bus line start'], ['event', 'Event area']];
+    const tl = [['gig', 'Street gig'], ['courier', 'Courier order'], ['taxi', 'Taxi stand / hail'], ['bus', 'Bus line start'], ['tow', 'SOS depot / tow'], ['event', 'Event area']];
     this._t(40, 120 + items.length * 26 + 6, 'TASKS', { head: true, size: 13, color: S.orange });
     tl.forEach(([t, l], i) => {
       const ly = 120 + items.length * 26 + 36 + i * 26;

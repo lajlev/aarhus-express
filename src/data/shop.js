@@ -43,7 +43,7 @@ export const CHAIN_BLOCKLIST = /europcar|sixt|hertz|avis\b|budget|donkey|swapfie
 export const SHOP_KINDS = {
   bicycle: { label: 'Bicycle shop', buy: ['bike', 'ebike', 'cargobike'], rent: [], repair: true, color: 'blue' },
   bikeRental: { label: 'Bike rental', buy: [], rent: ['ebike', 'cargobike'], repair: false, color: 'gold' },
-  rental: { label: 'Car rental', buy: [], rent: ['smallcar', 'van'], repair: false, color: 'gold' },
+  rental: { label: 'Car rental', buy: [], rent: ['smallcar', 'van', 'electriccar', 'stationcar'], repair: false, color: 'gold' },
   dealer: { label: 'Dealer', buy: [], rent: [], repair: true, color: 'orange' }, // buy/rent set per dealer
 };
 
@@ -55,11 +55,13 @@ export const DEALERS = {
     },
     {
       id: 'dealer-randersvej', name: 'Østjysk Bilhandel', street: 'Randersvej', lat: 56.172554, lon: 10.203902,
-      blurb: 'Family-run car dealer on Randersvej since 1978.', buy: ['smallcar', 'van'], rent: ['smallcar', 'van'],
+      blurb: 'Family-run car dealer on Randersvej since 1978.',
+      buy: ['smallcar', 'van', 'electriccar', 'stationcar'], rent: ['smallcar', 'van', 'electriccar', 'stationcar'],
     },
     {
       id: 'dealer-silkeborgvej', name: 'Silkeborgvej Scooter & Cykel', street: 'Silkeborgvej', lat: 56.156327, lon: 10.185953,
-      blurb: 'Scooters, e-bikes and a workshop out the back.', buy: ['scooter', 'ebike', 'bike'], rent: ['ebike'],
+      blurb: 'Scooters, motorbikes, e-bikes and a workshop out the back.',
+      buy: ['scooter', 'ebike', 'bike', 'motorbike'], rent: ['ebike', 'scooter', 'motorbike'],
     },
   ],
 };

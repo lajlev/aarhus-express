@@ -1,6 +1,6 @@
 # Aarhus Express art
 
-Original artwork generated for the game. All images were made with the OpenAI Images API (`/v1/images/generations`). The Gemini API key in the environment was rejected (API_KEY_INVALID), so no Gemini/Imagen images were used.
+Original artwork generated for the game. Images were made with the OpenAI Images API. The Gemini API key in the environment was rejected (API_KEY_INVALID), so no Gemini/Imagen images were used.
 Transparent sprites use `gpt-image-1.5` (`background: transparent`; `gpt-image-2` does not support transparency). Tiles, key art and portraits use `gpt-image-2`.
 Derived files (`_trim`, `_64`, `_48`, `_32`, `_128`, `_512`, `_crop`, `_1280`) were made locally with Pillow (trim to alpha bounds, Lanczos resize, 16:9 centre crop).
 
@@ -181,6 +181,13 @@ In-game wiring: `BootScene` loads the manifest and every non-tile `game` image, 
 
 ## vehicles
 
+### `towtruck`
+- Original: `art-source/vehicles/towtruck.png` (1024×1024, OpenAI Images API `/v1/images/edits`, `gpt-image-1.5`, quality high, transparent). The supplied `art-source/reference/sos-dansk-autohjaelp-logo.png` informed the roof livery.
+- Derived: `art-source/vehicles/towtruck_trim.png` (342×894) and `art/vehicles/towtruck_64.png` (64×167). The truck faces up in both and is baked to `veh-towtruck` in game.
+- The user approved an exception to the no-logo rule for SOS Dansk Autohjælp. The truck carries the brand's dark-red segmented ring and black SOS lettering on its yellow-orange cab.
+- Prompt: Create one original Danish roadside-assistance flatbed tow truck game sprite. Late-1990s top-down overhead city game, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective. One centered truck only, front exactly toward top of canvas, entire silhouette visible, genuine transparent background, no ground or drop shadow. Yellow-orange cab and orange frame, black tires, blue-grey windshield, dark grey ribbed flatbed with yellow edge stripes and an amber light bar. Put the reference dark-red dashed ring and black SOS lettering on the bright roof, crisp and readable when scaled to 64 pixels long. No other lettering or logos. Truck silhouette length about 2.5 times width.
+
+
 ### `vehicle_bus`
 - Original: `art-source/vehicles/bus.png` (1024x1536, 2.2 MB) - OpenAI `gpt-image-1.5`, quality medium, size 1024x1536, background transparent (JOBS specialist, one generation)
 - Derived: `art-source/vehicles/bus_trim.png` (399x1254), `art/vehicles/bus_64.png` (64x201)
@@ -192,10 +199,9 @@ In-game wiring: `BootScene` loads the manifest and every non-tile `game` image, 
 - Derived: `art/vehicles/cargo_bike_64.png` (64x186, 18 KB)
 - Prompt: Game sprite of a Danish long-john front-loading cargo bicycle, travelling toward the top of the image: front wheel at the very top, then the wooden cargo box with parcels in the upper half, then the handlebars, then the rider in a yellow rain jacket seen from above in the lower half, rear wheel at the bottom. Late-1990s top-down overhead city game art, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective, no text, no letters, no logos. Single sprite only, centered, filling most of the frame, viewed from directly above (bird's-eye, 90 degrees down), front of the vehicle pointing to the top of the image, perfectly symmetrical left-right, small dark drop outline, isolated on a fully transparent background, no shadow on the ground, no scenery.
 
-### `vehicle_delivery_van`
+### Earlier `vehicle_delivery_van` art
 - Original: `art-source/vehicles/delivery_van.png` (1024x1024, 1435 KB) - OpenAI `gpt-image-1.5`, quality medium, size 1024x1024, background transparent
 - Derived: `art-source/vehicles/delivery_van_trim.png` (496x891, 656 KB)
-- Derived: `art/vehicles/delivery_van_64.png` (64x115, 12 KB)
 - Prompt: Game sprite of a white boxy courier delivery panel van with a red stripe along the roof edges, roof vents, windscreen at the top. Late-1990s top-down overhead city game art, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective, no text, no letters, no logos. Single sprite only, centered, filling most of the frame, viewed from directly above (bird's-eye, 90 degrees down), front of the vehicle pointing to the top of the image, perfectly symmetrical left-right, small dark drop outline, isolated on a fully transparent background, no shadow on the ground, no scenery.
 
 ### `vehicle_hatchback`
@@ -210,10 +216,9 @@ In-game wiring: `BootScene` loads the manifest and every non-tile `game` image, 
 - Derived: `art/vehicles/police_car_64.png` (64x129, 12 KB)
 - Prompt: Game sprite of a Danish-style police estate car with a fully solid opaque body: white roof with a blue light bar across it, sides in fluorescent yellow-green and blue battenburg checks, opaque dark tinted glass windscreen at the top and rear window at the bottom, bonnet at the top, every pixel of the car fully opaque. Late-1990s top-down overhead city game art, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective, no text, no letters, no logos. Single sprite only, centered, filling most of the frame, viewed from directly above (bird's-eye, 90 degrees down), front of the vehicle pointing to the top of the image, perfectly symmetrical left-right, small dark drop outline, isolated on a fully transparent background, no shadow on the ground, no scenery.
 
-### `vehicle_scooter`
+### Earlier `vehicle_scooter` art
 - Original: `art-source/vehicles/scooter.png` (1024x1024, 1412 KB) - OpenAI `gpt-image-1.5`, quality medium, size 1024x1024, background transparent
 - Derived: `art-source/vehicles/scooter_trim.png` (439x924, 592 KB)
-- Derived: `art/vehicles/scooter_64.png` (64x135, 14 KB)
 - Prompt: Game sprite of a small retro moped scooter with a delivery top box on the back, rider with a white helmet seen from above. Late-1990s top-down overhead city game art, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective, no text, no letters, no logos. Single sprite only, centered, filling most of the frame, viewed from directly above (bird's-eye, 90 degrees down), front of the vehicle pointing to the top of the image, perfectly symmetrical left-right, small dark drop outline, isolated on a fully transparent background, no shadow on the ground, no scenery.
 
 ### `vehicle_tram`
@@ -241,3 +246,48 @@ All `gpt-image-1.5`, quality medium, background transparent. 4 generations in to
 - Derived: `art-source/props/bike_rack_trim.png`, `art/props/bike_rack_192.png`
 - Prompt (abridged): Game sprite of an empty row of grey galvanised steel bicycle rack hoops on a concrete strip with no bicycles, seven hoops, seen from directly above (size 1536x1024).
 
+## Expanded vehicle roster
+
+Generated with OpenAI `gpt-image-1.5` at 1024×1024, medium quality, with a transparent background. The runtime sprites are alpha-trimmed and downsized with nearest-neighbour sampling. The electric car was rotated 180° when trimming so its front points up. The new van and parked scooter art use the existing runtime paths and texture keys. Scooters and motorbikes switch to rider sprites when ridden by the player or AI. Earlier van and scooter originals are kept in the source archive.
+
+### `veh-electriccar`
+- Original `art-source/vehicles/electric_citycar.png`
+- Trimmed `art-source/vehicles/electric_citycar_trim.png`
+- Runtime `art/vehicles/electric_citycar_64.png` (64×90)
+- Prompt — Lime-green small electric city car, stubby rounded hood with a solid body-color grille, broad black panoramic roof, short wheelbase and clean slim white headlamps. Late-1990s top-down overhead city game, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective, no text, no logos. One isolated game sprite, front pointing exactly up, directly overhead at 90 degrees, exactly centered, fully in frame, on a fully transparent background. No ground, backdrop, shadow or extra objects.
+
+### `veh-stationcar`
+- Original `art-source/vehicles/stationcar.png`
+- Trimmed `art-source/vehicles/stationcar_trim.png`
+- Runtime `art/vehicles/stationcar_64.png` (64×144)
+- Prompt — Deep burgundy Danish family estate car, long squared roof, extended rear cargo area with dark rear-quarter glass, slim silver roof rails, front windscreen above the roof. Late-1990s top-down overhead city game, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective, no text, no logos. One isolated game sprite, front pointing exactly up, directly overhead at 90 degrees, exactly centered, fully in frame, on a fully transparent background. No ground, backdrop, shadow or extra objects.
+
+### `veh-van`
+- Original `art-source/vehicles/delivery_varevogn.png`
+- Trimmed `art-source/vehicles/delivery_varevogn_trim.png`
+- Runtime `art/vehicles/delivery_van_64.png` (64×112)
+- Prompt — Cream-white compact high-roof commercial delivery panel van, large opaque ribbed cargo roof, two dark red longitudinal trim stripes, dark front windscreen above the cargo roof and mirrors at its front corners. Late-1990s top-down overhead city game, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective, no text, no logos. One isolated game sprite, front pointing exactly up, directly overhead at 90 degrees, exactly centered, fully in frame, on a fully transparent background. No ground, backdrop, shadow or extra objects.
+
+### `veh-scooter-rider`
+- Original `art-source/vehicles/byscooter.png`
+- Trimmed `art-source/vehicles/byscooter_trim.png`
+- Runtime `art/vehicles/scooter_rider_64.png` (64×144)
+- Prompt — Turquoise step-through city scooter ridden by a commuter in a pale gray helmet, small rounded front fairing and a petrol-blue delivery top box behind the rider. Both wheels align along the vertical axis. Late-1990s top-down overhead city game, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective, no text, no logos. One isolated game sprite, front pointing exactly up, directly overhead at 90 degrees, exactly centered, fully in frame, on a fully transparent background. No ground, backdrop, shadow or extra objects.
+
+### `veh-motorbike-rider`
+- Original `art-source/vehicles/motorbike.png`
+- Trimmed `art-source/vehicles/motorbike_trim.png`
+- Runtime `art/vehicles/motorbike_rider_64.png` (64×145)
+- Prompt — Burnt orange road motorcycle, visible narrow front tyre, low wide black handlebars, exposed orange fuel tank and rider with a black helmet and dark blue jacket, narrow rear seat and visible rear tyre. Both wheels align along the vertical axis. Late-1990s top-down overhead city game, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective, no text, no logos. One isolated game sprite, front pointing exactly up, directly overhead at 90 degrees, exactly centered, fully in frame, on a fully transparent background. No ground, backdrop, shadow or extra objects.
+
+### `veh-scooter`
+- Original `art-source/vehicles/byscooter_parked.png`
+- Trimmed `art-source/vehicles/byscooter_parked_trim.png`
+- Runtime `art/vehicles/scooter_64.png` (64×165)
+- Prompt — A riderless parked turquoise step-through city scooter, small rounded front fairing and a petrol-blue rectangular delivery top box behind the exposed charcoal-black saddle. Both wheels align along the vertical axis. Show the empty saddle clearly with no human or helmet. Late-1990s top-down overhead city game, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective, no text, no logos. One isolated game sprite, front pointing exactly up, directly overhead at 90 degrees, exactly centered, fully in frame, on a fully transparent background. No ground, backdrop, shadow or extra objects.
+
+### `veh-motorbike`
+- Original `art-source/vehicles/motorbike_parked.png`
+- Trimmed `art-source/vehicles/motorbike_parked_trim.png`
+- Runtime `art/vehicles/motorbike_64.png` (64×147)
+- Prompt — A riderless parked burnt orange road motorcycle, the narrow front tyre at the top, then low wide black handlebars, an exposed orange fuel tank, a narrow empty black rear seat, and visible rear tyre. Both wheels align along the vertical axis. No human, no helmet. Late-1990s top-down overhead city game, straight-down orthographic camera, chunky detailed pixel art, gritty saturated urban palette, hard pixel edges, no perspective, no text, no logos. One isolated game sprite, front pointing exactly up, directly overhead at 90 degrees, exactly centered, fully in frame, on a fully transparent background. No ground, backdrop, shadow or extra objects.

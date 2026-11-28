@@ -186,13 +186,15 @@ check('ads: the loan app is Danish satire with the invented brand', (await A.G((
 const place = (x, y, ang, sp) => A.G(([x, y, ang, sp]) => { const p = window.__game.scene.getScene('Game').player, v = p.vehicle; v.x = x; v.y = y; v.angle = ang; v.vx = Math.cos(ang) * sp * 8; v.vy = Math.sin(ang) * sp * 8; v.sprite.setPosition(x, y).setRotation(ang); }, [x, y, ang, sp]);
 await A.G(() => { const c = window.__game.scene.getScene('Game').ctx; c.state.money = 90000; c.systems.economy.bills.payAll(); c.state.licence.clips = 0; c.state.licence.banLeft = 0; });
 async function ensureCar() {
-  if (await A.G(() => !!window.__game.scene.getScene('Game').player.vehicle)) return;
-  await A.G(() => {
+  const needsEntry = await A.G(() => {
     const g = window.__game.scene.getScene('Game'), p = g.player;
+    if (p.vehicle?.state === 'ok') return false;
+    if (p.vehicle) p.exitVehicle();
     const v = g.ctx.spawnVehicle('smallcar', p.px + 30, p.py + 30, { angle: 0, owned: true });
     const e = v.exitPoint(); p.x = e.x; p.y = e.y;
+    return true;
   });
-  await A.wait(250); await A.press('e', 90); await A.wait(400);
+  if (needsEntry) { await A.wait(250); await A.press('e', 90); await A.wait(400); }
 }
 await ensureCar();
 const cam = await A.G(() => window.__game.scene.getScene('Game').systems.police.trafficRules.cameraSpots().map((s) => ({ x: s.x, y: s.y, a: s.a })));

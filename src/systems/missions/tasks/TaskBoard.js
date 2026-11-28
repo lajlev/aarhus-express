@@ -20,6 +20,7 @@
 import { PX } from '../../../config.js';
 import { bus, EV, listen, pager, POLICE_EV } from '../../../core/events.js';
 import { TASKS, EVENT_RULES, gameDate } from '../../../data/tasks.js';
+import { SOS } from '../../../data/roadside.js';
 import { TAXI, BUS } from '../../../data/missions.js';
 import { TASKS_EV } from '../events.js';
 import { makeHelper, GIG_TEMPLATES, jobFromSpec } from './gigs.js';
@@ -319,6 +320,8 @@ export class TaskBoard {
     }
     // taxi stands and bus first stops (start a shift there)
     if (!c.shiftActive()) {
+      const depot = c.tow.depot;
+      if (depot) out.push({ key: 'tow:depot', type: 'tow', title: depot.name, sub: `${SOS.name} · ${SOS.pay} kr per tow`, x: depot.x, y: depot.y, dist: metres(depot.x, depot.y), act: 'Start shift' });
       const stands = c.taxi.stands().map((s) => ({ s, d: metres(s.x, s.y) })).filter((q) => q.d < 1600).sort((a, b) => a.d - b.d).slice(0, 3);
       for (const { s, d } of stands) {
         const ev = this.eventAt(s.x, s.y);
@@ -339,7 +342,10 @@ export class TaskBoard {
     }
     out.sort((a, b) => (a.dist ?? 1e9) - (b.dist ?? 1e9));
     void w;
-    return out.slice(0, TASKS.nearbyListMax);
+    const list = out.slice(0, TASKS.nearbyListMax);
+    const depotEntry = out.find((e) => e.type === 'tow');
+    if (depotEntry && !list.includes(depotEntry)) list[list.length - 1] = depotEntry;
+    return list;
   }
 
   _fmtLeft(e) {
@@ -355,6 +361,7 @@ export class TaskBoard {
     if (e.type === 'courier') return c.courier.accept(e.id);
     if (e.hail) { const ok = m.accept(); return ok ? { ok: true } : { ok: false, reason: 'Cannot accept right now' }; }
     if (e.stand) { if (!c.taxi.signed) c.taxi.signUp(); return c.taxi.startShift(); }
+    if (e.type === 'tow') return c.tow.startShift();
     if (e.type === 'bus') { if (!c.bus.signed) c.bus.signUp(); return c.bus.startShift(e.routeIdx); }
     if (e.type === 'event') return this.acceptEvent(e.id);
     if (e.type === 'challenge') return this.acceptChallenge(e.id);

@@ -30,7 +30,7 @@ import { contactEnabled, pursuitEnabled } from '../core/options.js';
 import { drawTaskIcon, taskColor } from './../ui/taskIcons.js';
 
 const MM = 212; // minimap size
-const STAGE_LABEL = { pickup: 'PICK UP', dropoff: 'DELIVER', enter: 'GET IN', busstop: 'STOP AT', visit: 'GO TO', wait: 'HELP OUT', hold: 'STAY CLEAN', count: 'GOAL' };
+const STAGE_LABEL = { towHook: 'STOP TO LOAD', towDrop: 'STOP TO UNLOAD', towDispatch: 'WAIT FOR CALL', pickup: 'PICK UP', dropoff: 'DELIVER', enter: 'GET IN', busstop: 'STOP AT', visit: 'GO TO', wait: 'HELP OUT', hold: 'STAY CLEAN', count: 'GOAL' };
 const KIND_LABEL = { mission: 'MISSION', shift: 'SHIFT', gig: 'GIG', challenge: 'CHALLENGE', event: 'EVENT' };
 const TASK_ROWS = 7;
 
@@ -328,17 +328,20 @@ export class HUDScene extends Phaser.Scene {
     listen(this, EV.JOB_STARTED, ({ job }) => {
       this.offer = null;
       this.cardPulse = this.time.now + 600;
+      if (job?.career === 'tow') return; // the SOS stage already announces the depot
       stampSoon(() => this.pager.push({ text: `${job?.kind === 'gig' ? 'Gig' : job?.kind === 'challenge' ? 'Challenge' : 'Order'} started: ${job?.title || ''}`, kind: 'job' }));
     });
     listen(this, EV.JOB_STAGE, () => { this.cardPulse = this.time.now + 600; });
     listen(this, EV.JOB_COMPLETED, ({ job, payout }) => {
       this.offer = null;
+      if (job?.career === 'tow') { this._state('ok', 'TOW SHIFT COMPLETE', job.title, 2600); return; }
       const amt = payout ?? job?.reward ?? 0;
       const word = job?.kind === 'mission' ? 'MISSION DONE' : job?.kind === 'gig' ? 'GIG DONE' : job?.kind === 'challenge' ? 'CHALLENGE DONE' : job?.kind === 'event' ? 'ARRIVED' : 'DELIVERED';
       this._state('ok', `${word}${amt ? ` +${fmtKr(amt)}` : ''}`, job?.title || '', 2600);
     });
     listen(this, EV.JOB_FAILED, ({ job, reason }) => {
       this.offer = null;
+      if (job?.career === 'tow') { this._state('fail', 'TOW SHIFT ENDED', reason || job.title, 2600); return; }
       this._state('fail', job?.kind === 'gig' ? 'GIG FAILED' : job?.kind === 'challenge' ? 'CHALLENGE FAILED' : 'ORDER FAILED', reason ? String(reason) : (job?.title || ''), 2600);
       stampSoon(() => this.pager.push({ text: `${job?.kind === 'gig' ? 'Gig' : job?.kind === 'challenge' ? 'Challenge' : 'Order'} failed${reason ? `: ${reason}` : '.'}`, kind: 'warn' }));
     });

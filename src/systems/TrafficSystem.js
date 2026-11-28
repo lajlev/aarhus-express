@@ -410,6 +410,15 @@ export class TrafficSystem {
     return sp;
   }
 
+  /** Clear kerb on a wide road for a new SOS dispatch, 100–420 m from the depot. */
+  findRoadsideCustomerSpot(x, y) {
+    for (const type of ['smallcar', 'electriccar', 'stationcar']) {
+      const spot = this._findParkSpot(x, y, 100 * PX, 420 * PX, type);
+      if (spot) return { ...spot, type };
+    }
+    return null;
+  }
+
   findKerbSpotNear(x, y, type) {
     const g = this.world.drive, def = VEHICLES[type];
     const n0 = g.nearest(x, y, 1000);
@@ -417,7 +426,7 @@ export class TrafficSystem {
     const seen = [n0];
     for (let i = 0; i < seen.length && i < 25; i++) {
       for (let k = 0; k < 4; k++) {
-        const sp = this._kerbOnNode(seen[i], def, 5 * PX);
+        const sp = this._kerbOnNode(seen[i], def, type === 'towtruck' ? T.PARK_MIN_ROAD : 5 * PX);
         if (sp) return { x: sp.x, y: sp.y, a: sp.a };
       }
       for (const e of g.out[seen[i]]) if (!seen.includes(e.to)) seen.push(e.to);

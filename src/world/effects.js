@@ -27,7 +27,7 @@ export class Effects {
     for (const v of vehicles) {
       if (v.x < view.x - 100 || v.x > view.right + 100 || v.y < view.y - 100 || v.y > view.bottom + 100) continue;
       if (v.state === 'burning') this.fire.emitParticleAt(v.x, v.y, 3);
-      else if (v.state === 'broken' && Math.random() < 0.6) this.smoke.emitParticleAt(v.x + Math.cos(v.angle) * v.len * 0.35, v.y + Math.sin(v.angle) * v.len * 0.35, 1);
+      else if (v.state === 'broken' && !v.towCarrier && Math.random() < 0.6) this.smoke.emitParticleAt(v.x + Math.cos(v.angle) * v.len * 0.35, v.y + Math.sin(v.angle) * v.len * 0.35, 1);
       else if (v.state === 'wreck' && Math.random() < 0.3) this.smoke.emitParticleAt(v.x, v.y, 1);
       else if (v.state === 'ok' && v.health < v.maxHealth * 0.35 && Math.random() < 0.5) {
         const c = Math.cos(v.angle), s = Math.sin(v.angle);

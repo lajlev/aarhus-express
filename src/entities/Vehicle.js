@@ -35,7 +35,7 @@ export class Vehicle {
     this.health = def.health;
     this.maxHealth = def.health;
     this.mass = def.mass;
-    /** 'ok' | 'burning' | 'wreck' | 'sunk' | 'broken' (mayhem OFF: 0 health, smoking, undriveable until towed) */
+    /** 'ok' | 'burning' | 'wreck' | 'sunk' | 'broken' (mechanical or collision breakdown, undriveable until repaired) */
     this.state = 'ok';
     this.burnT = 0;
     /** who is driving: null | 'player' | 'ai' | 'police' */
@@ -80,6 +80,15 @@ export class Vehicle {
   }
 
   update(dt) {
+    if (this.towCarrier) {
+      const truck = this.towCarrier;
+      this.angle = truck.angle;
+      this.x = truck.x - Math.cos(truck.angle) * truck.len * 0.17;
+      this.y = truck.y - Math.sin(truck.angle) * truck.len * 0.17;
+      this.vx = this.vy = 0;
+      this.sprite.setPosition(this.x, this.y).setRotation(this.angle);
+      return;
+    }
     const d = this.def, inp = this.input, m = this.mods;
     const world = this.world;
     const prevX = this.x, prevY = this.y;
@@ -146,7 +155,7 @@ export class Vehicle {
       this.burnT -= dt;
       if (this.burnT <= 0) this.explode();
     }
-    if (d.riderTex && this.state === 'ok') { // show the cyclist only while somebody is riding
+    if (d.riderTex && this.state === 'ok') { // show the rider only while somebody is riding
       const ridden = !!this.driver;
       if (ridden !== this._ridden) { this._ridden = ridden; this.sprite.setTexture(ridden ? d.riderTex : d.tex); }
     }
@@ -197,9 +206,10 @@ export class Vehicle {
     }
   }
 
-  /** Mayhem OFF: instead of burning and exploding the vehicle is "broken down" (smoking, undriveable).
-   *  GameScene handles the tow (EV.VEHICLE_BROKEN -> fee -> EV.VEHICLE_TOWED). */
+  /** A mechanical failure in either mode, or a zero-health collision with mayhem off. */
   breakDown() {
+    if (this.state !== 'ok' || this.destroyed) return;
+    this.health = 0;
     this.state = 'broken';
     this.vx *= 0.5; this.vy *= 0.5;
     bus.emit(EV.VEHICLE_BROKEN, { vehicle: this, mine: !!(this.owned || this.rentedBy === 'player' || this.jobVehicle || this.driver === 'player') });
@@ -220,8 +230,9 @@ export class Vehicle {
   explode() {
     this.state = 'wreck';
     this.vx *= 0.3; this.vy *= 0.3;
-    this.sprite.setTexture(this.def.bike ? this.def.tex : 'veh-wreck').clearTint();
-    if (this.def.bike) this.sprite.setTint(0x333333);
+    const twoWheels = this.def.bike || this.def.motorcycle;
+    this.sprite.setTexture(twoWheels ? this.def.tex : 'veh-wreck').clearTint();
+    if (twoWheels) this.sprite.setTint(0x333333);
     bus.emit(EV.VEHICLE_DESTROYED, { vehicle: this, x: this.x, y: this.y, cause: 'explosion' });
   }
 
@@ -258,10 +269,10 @@ export class Vehicle {
 export function collideVehicles(list) {
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
-    if (a.state === 'sunk') continue;
+    if (a.state === 'sunk' || a.towCarrier) continue;
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j];
-      if (b.state === 'sunk') continue;
+      if (b.state === 'sunk' || b.towCarrier) continue;
       const R = a.boundR + b.boundR;
       if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 > R * R) continue;
       let done = false;

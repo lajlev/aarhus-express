@@ -84,7 +84,7 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 
 /** HUD/map icon type of a job. */
 export function taskType(j) {
-  if (j.career === 'courier' || j.career === 'taxi' || j.career === 'bus') return j.career;
+  if (j.career === 'courier' || j.career === 'taxi' || j.career === 'bus' || j.career === 'tow') return j.career;
   if (j.kind === 'gig' || j.kind === 'challenge' || j.kind === 'event' || j.kind === 'mission') return j.kind;
   return 'courier';
 }
@@ -219,6 +219,7 @@ export class MissionSystem {
   }
 
   _stagePos(s) {
+    if (s.action === 'towHook' && s.vehicle) return { x: s.vehicle.x, y: s.vehicle.y };
     if (s.action === 'enter' && s.vehicle && s.vehicle.state === 'ok') return { x: s.vehicle.x, y: s.vehicle.y };
     if (s.action === 'steal') {
       const v = s.vehicle || this._nearestOfType(s.vehicleType);
@@ -360,12 +361,13 @@ export class MissionSystem {
   }
 
   /** Bus shifts move their own stage index (the careers module decides when a stop is done). */
-  shiftStage(i) {
-    const j = this.jobOfCareer('bus');
+  shiftStage(i, career = 'bus') {
+    const j = this.jobOfCareer(career);
     if (!j) return;
     j.stageIndex = i;
     bus.emit(EV.JOB_STAGE, { job: j, stageIndex: i });
     this._onStageEnter(j);
+    if (career === 'tow') this._changed();
   }
 
   /** End a shift job. Pay was already requested by the careers module. { ok, payout, reason, notes } */
@@ -441,9 +443,9 @@ export class MissionSystem {
     if (!s) return;
     if (j.stageIndex === j.timerFrom && j.timeLeft == null && j.timeLimit) j.timeLeft = j.timeLimit;
     if (s.action === 'lose') { j._loseT = 0; j._loseTotal = 0; j._heatSeen = this.ctx.state.heat >= 1; }
-    const verb = { enter: 'Get in', pickup: 'Pick up at', dropoff: 'Deliver to', steal: 'Find', lose: '', busstop: 'Stop at', visit: 'Go to', wait: 'Help at', hold: 'Stay clean:', count: 'Goal:' }[s.action];
+    const verb = { towHook: 'Stop to load at', towDrop: 'Stop to unload at', towDispatch: '', enter: 'Get in', pickup: 'Pick up at', dropoff: 'Deliver to', steal: 'Find', lose: '', busstop: 'Stop at', visit: 'Go to', wait: 'Help at', hold: 'Stay clean:', count: 'Goal:' }[s.action];
     if (s.action === 'lose') pager('Lose the police: get your heat down to zero.', 'crime', j.contactName);
-    else if (j.kind !== 'challenge' || j.stageIndex > 0 || s.action === 'visit') pager(`${verb} ${s.name}`, 'job', j.contactName || (j.kind === 'gig' ? 'Gigs' : 'Dispatch'));
+    else if (j.kind !== 'challenge' || j.stageIndex > 0 || s.action === 'visit') pager(verb ? `${verb} ${s.name}` : s.name, 'job', j.contactName || (j.kind === 'gig' ? 'Gigs' : 'Dispatch'));
     if (j.id === this.trackedId) this._emitTarget(true);
   }
 
@@ -596,6 +598,7 @@ export class MissionSystem {
     if (!j) return '';
     if (j.career === 'courier') return 'Courier rating drops';
     if (j.career === 'taxi') return 'Counts as a failed fare';
+    if (j.career === 'tow') return 'Shift ends. Completed tows stay paid.';
     if (j.shift) return 'Shift ends, abandon penalty';
     if (j.kind === 'gig') return j.loaded ? '-1 LQ (you hold their things)' : 'No penalty';
     if (j.kind === 'mission') return 'Contact cooldown 45 s';
@@ -711,8 +714,8 @@ export class MissionSystem {
       const p = s && this._stagePos(s);
       if (!s || !p) continue;
       const tracked = j.id === this.trackedId;
-      const kind = s.action === 'pickup' ? 'pickup' : s.action === 'dropoff' || s.action === 'busstop' ? 'dropoff' : s.action === 'visit' || s.action === 'wait' ? 'pickup' : 'target';
-      const prog = s.action === 'pickup' || s.action === 'wait' ? j._loadT / (s.loadTime || TUNING.loadSeconds) : s.action === 'busstop' ? this.careers.bus.dwellFrac() : 0;
+      const kind = s.action === 'pickup' || s.action === 'towHook' ? 'pickup' : s.action === 'dropoff' || s.action === 'busstop' || s.action === 'towDrop' ? 'dropoff' : s.action === 'visit' || s.action === 'wait' ? 'pickup' : 'target';
+      const prog = s.action === 'pickup' || s.action === 'wait' ? j._loadT / (s.loadTime || TUNING.loadSeconds) : s.action === 'busstop' ? this.careers.bus.dwellFrac() : j.career === 'tow' ? this.careers.tow.dwellFrac() : 0;
       m.draw({ kind, x: p.x, y: p.y, r: tracked ? (s.radius || 80) : Math.min(s.radius || 80, 60), label: tracked ? s.name : `${j.short || j.title}`, progress: prog, dim: !tracked }, time);
       if (tracked) tgt = p;
     }

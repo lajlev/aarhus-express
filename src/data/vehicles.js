@@ -9,17 +9,35 @@ export const VEHICLES = {
     maxSpeed: 31, accel: 11, brake: 26, reverse: 9, steer: 2.7, grip: 9, drag: 0.35,
     health: 100, capacity: 3, mass: 10, offroad: 0.45, tint: true, weight: 6,
   },
+  electriccar: {
+    price: 58000, rentPerDay: 710, insurance: 310,
+    name: 'Lille Elbil', tex: 'veh-electriccar', length: 3.3, width: 1.65,
+    maxSpeed: 28, accel: 12, brake: 25, reverse: 7, steer: 3.1, grip: 10, drag: 0.35,
+    health: 90, capacity: 2, mass: 9, offroad: 0.4, tint: false,
+  },
+  stationcar: {
+    price: 68000, rentPerDay: 780, insurance: 350,
+    name: 'Jysk Stationcar', tex: 'veh-stationcar', length: 4.7, width: 1.95,
+    maxSpeed: 32, accel: 9.5, brake: 24, reverse: 8, steer: 2.4, grip: 9, drag: 0.38,
+    health: 120, capacity: 5, mass: 13, offroad: 0.44, tint: false,
+  },
   van: {
     price: 90000, rentPerDay: 900, insurance: 420,
-    name: 'Delivery van', tex: 'veh-van', length: 5.3, width: 2.1,
+    name: 'Bybud Varevogn', tex: 'veh-van', length: 5.3, width: 2.1,
     maxSpeed: 25, accel: 7, brake: 20, reverse: 7, steer: 2.1, grip: 8, drag: 0.4,
     health: 150, capacity: 6, mass: 18, offroad: 0.4, tint: true, weight: 2,
   },
   scooter: {
-    price: 18000, insurance: 90,
-    name: 'Scooter', tex: 'veh-scooter', length: 1.9, width: 0.8, bike: true,
-    maxSpeed: 17, accel: 7, brake: 18, reverse: 2, steer: 3.4, grip: 11, drag: 0.5,
+    price: 18000, rentPerDay: 330, insurance: 90,
+    name: 'Byscooter', tex: 'veh-scooter', riderTex: 'veh-scooter-rider', length: 1.9, width: 0.8, bike: true,
+    maxSpeed: 17, accel: 13, brake: 18, reverse: 2, steer: 3.4, grip: 11, drag: 0.5,
     health: 35, capacity: 1, mass: 2, offroad: 0.7, tint: false, weight: 2,
+  },
+  motorbike: {
+    price: 38000, rentPerDay: 490, insurance: 230,
+    name: 'Ringvej Motorcykel', tex: 'veh-motorbike', riderTex: 'veh-motorbike-rider', length: 2.2, width: 0.9, motorcycle: true,
+    maxSpeed: 36, accel: 16, brake: 24, reverse: 2, steer: 3.15, grip: 11, drag: 0.45,
+    health: 55, capacity: 1, mass: 3.5, offroad: 0.5, tint: false,
   },
   // Classic Danish city bike. Full-colour art (no tint); 'veh-bike-rider' is swapped in while ridden.
   // cyclist = AI cyclist rules (bike lane, wobble, bell, falls over when hit); quickSteal = no theft delay.
@@ -62,6 +80,11 @@ export const VEHICLES = {
     name: 'Letbane service van', tex: 'veh-van', length: 5.3, width: 2.1,
     maxSpeed: 24, accel: 7, brake: 20, reverse: 7, steer: 2.1, grip: 8, drag: 0.4,
     health: 150, capacity: 8, mass: 18, offroad: 0.4, tint: true, weight: 1,
+  },
+  towtruck: {
+    name: 'SOS tow truck', tex: 'veh-towtruck', length: 7.8, width: 2.55,
+    maxSpeed: 25, accel: 6, brake: 19, reverse: 5, steer: 1.65, grip: 9, drag: 0.45,
+    health: 240, capacity: 0, mass: 34, offroad: 0.4, tint: false, stealable: false,
   },
   // City bus (JOBS bus shifts only; never in traffic, not stealable). Physics: traffic specialist.
   bus: {

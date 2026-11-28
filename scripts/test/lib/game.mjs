@@ -95,3 +95,53 @@ export async function openGame({ url = env.url(), scale = env.timescale(), shots
   };
   return t;
 }
+
+/** Place the actor at a reachable point inside the marker and wait for actual job progress. */
+export async function stopAtCourierMarker(page, stageIndex) {
+  const marker = await page.evaluate((i) => {
+    const g = window.__game.scene.getScene('Game'), { player, world } = g;
+    const actor = player.vehicle || player;
+    const stage = g.ctx.state.job.stages[i];
+    let best = null;
+    for (let r = 0; r < stage.radius; r += 12) {
+      for (let direction = 0; direction < 16; direction++) {
+        const a = direction * Math.PI / 8;
+        const x = stage.x + r * Math.cos(a), y = stage.y + r * Math.sin(a);
+        if (world.isBuilding(x, y) || world.isWater(x, y) || world.pushOut(x, y, actor.radius).hit) continue;
+        const clearance = Math.min(...g.vehicles.filter((v) => v !== actor).map((v) => Math.hypot(v.x - x, v.y - y) - v.boundR));
+        const score = Math.min(clearance, 100) - (world.isRoad(x, y) ? 35 : 0);
+        if (!best || score > best.score) best = { x, y, score };
+      }
+    }
+    if (!best) throw new Error(`No free standing point at ${stage.name}`);
+    return { ...best, id: g.ctx.state.job.id, x0: stage.x, y0: stage.y, radius: stage.radius };
+  }, stageIndex);
+  await page.evaluate(({ x, y }) => {
+    const { player } = window.__game.scene.getScene('Game'), actor = player.vehicle || player;
+    Object.assign(actor, { x, y });
+    if (player.vehicle) Object.assign(actor, { vx: 0, vy: 0, spin: 0 });
+  }, marker);
+  await page.waitForFunction(({ marker, stageIndex }) => {
+    const { ctx, player } = window.__game.scene.getScene('Game');
+    if (ctx.state.job?.id !== marker.id || ctx.state.job.stageIndex > stageIndex) return true;
+    // If passing traffic pushes the actor out, resume from the same clear spot.
+    const actor = player.vehicle || player;
+    if (Math.hypot(actor.x - marker.x0, actor.y - marker.y0) > marker.radius) {
+      Object.assign(actor, { x: marker.x, y: marker.y });
+      if (player.vehicle) Object.assign(actor, { vx: 0, vy: 0, spin: 0 });
+    }
+    return false;
+  }, { marker, stageIndex }, { timeout: 10000 });
+}
+
+/** Board a specific company vehicle using the normal player access checks. */
+export async function enterShiftVehicle(page, career) {
+  return page.evaluate((career) => {
+    const { player, systems } = window.__game.scene.getScene('Game');
+    const vehicle = systems.missions.careers[career].shift?.vehicle;
+    if (!vehicle) return false;
+    if (player.vehicle) player.exitVehicle();
+    Object.assign(player, vehicle.exitPoint());
+    return player.tryEnter([vehicle]);
+  }, career);
+}

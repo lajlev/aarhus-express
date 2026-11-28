@@ -40,7 +40,7 @@ export function createInitialState(cityId, characterId, options) {
     purchases: {}, // itemId -> count
     economy: { clock: 8 * 60, cooldowns: {}, week: null, lastWeek: null, insured: true, rentals: [], rentalSeq: 1, lastWakeDay: null, bills: [], billSeq: 1, loans: [], loanSeq: 1, loanAdDay: -1 },
     gambling: { bets: [], betSeq: 1, stats: { staked: 0, won: 0, plays: 0 } }, // gambling option: bet slip + totals (empty and unused when the option is off)
-    jobs: {}, // careers state (courier/taxi/bus), filled by missions/careers/shared.js
+    jobs: {}, // careers state (courier/taxi/bus/tow), filled by missions/careers/shared.js
     licence: { clips: 0, banLeft: 0, decayT: 0 }, // traffic-rules driving licence
     // --- PoliceSystem ---
     heat: 0, // 0..5.99, level = floor(heat). Not restored on load (reset to 0).

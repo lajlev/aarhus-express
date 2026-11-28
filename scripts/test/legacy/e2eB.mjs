@@ -236,18 +236,22 @@ try {
       return { injury: log.filter((x) => x.e === 'traffic:injury' && x.p.byPlayer === true).map((x) => x.p), crime: log.filter((x) => x.e === 'crime').length, down: log.filter((x) => x.e === 'traffic:pedestrianDown' && x.p.byPlayer === true).length };
     });
     rec('mayhem off: ped hit -> traffic:injury, no CRIME', inj.skip || (inj.injury.length === 1 && inj.injury[0].byPlayer === true && inj.crime === 0 && inj.down === 1), JSON.stringify(inj));
-    // broken-down vehicle does not explode, tow fee once
+    // Collision breakdown with mayhem off. Dispatch creates one bill and no cash charge.
     const bd = await E(page, async () => {
       const T = window.T, g = T.G(), st = g.ctx.state, p = g.player; st.money = 1000; if (p.vehicle) p.exitVehicle();
       const v = g.ctx.spawnVehicle('smallcar', p.x + 80, p.y, { owned: true }); const m0 = T.log.length;
+      const bills = g.systems.economy.bills.list;
+      const count = bills.length;
       v.damage(9999, null, 0); await T.wait(500);
-      const mid = { state: v.state, drivable: v.drivable };
+      const mid = { state: v.state, drivable: v.drivable, bills: bills.length - count };
+      const requested = g.systems.roadside.call(v).ok;
+      const duplicate = g.systems.roadside.call(v).ok;
       await T.wait(7500);
       const log = T.log.slice(m0);
       const pays = log.filter((x) => x.e === 'economy:pay').map((x) => x.p);
-      return { mid, end: v.state, health: v.health, destroyed: log.filter((x) => x.e === 'vehicle:destroyed').length, broken: log.filter((x) => x.e === 'vehicle:broken').length, towed: log.filter((x) => x.e === 'vehicle:towed').length, pays, money: st.money };
+      return { mid, requested, duplicate, bills: bills.slice(count).map(({ kind, amount }) => ({ kind, amount })), end: v.state, health: v.health, destroyed: log.filter((x) => x.e === 'vehicle:destroyed').length, broken: log.filter((x) => x.e === 'vehicle:broken').length, towed: log.filter((x) => x.e === 'vehicle:towed').length, pays, money: st.money };
     });
-    rec('mayhem off: car breaks down (no explosion), towed and charged once', bd.mid.state === 'broken' && !bd.mid.drivable && bd.end === 'ok' && bd.health > 0 && bd.destroyed === 0 && bd.broken === 1 && bd.towed === 1 && bd.pays.length === 1 && bd.pays[0].reason === 'tow' && bd.money === 1000 + bd.pays[0].amount, JSON.stringify(bd));
+    rec('mayhem off: collision disables car, SOS tows it and bills once', bd.mid.state === 'broken' && !bd.mid.drivable && bd.mid.bills === 0 && bd.requested && !bd.duplicate && bd.end === 'ok' && bd.health > 0 && bd.destroyed === 0 && bd.broken === 1 && bd.towed === 1 && bd.pays.length === 0 && bd.money === 1000 && bd.bills.length === 1 && bd.bills[0].kind === 'tow' && bd.bills[0].amount === 300, JSON.stringify(bd));
     await ctx.close();
   }
   // ============ 11. legacy save loads with all options ON ============
@@ -283,7 +287,8 @@ try {
       return { avgFps: Math.round(avg), p1LowFps: Math.round(1000 / sorted[Math.floor(sorted.length * 0.01)]), vehicles: g.vehicles.length, police: g.vehicles.filter((q) => q.driver === 'police').length, level: g.systems.police.getLevel(), actual: Math.round(window.__game.loop.actualFps) };
     });
     await shot(page, '09-heat5-driving');
-    rec('perf heat5 + full traffic >= 50 fps', r.avgFps >= 50, JSON.stringify(r));
+    // Measure the whole chase, including a possible bust. The roadside suite samples during live heat-5 pursuit.
+    rec('perf heat5 + full traffic >= 80 fps', r.avgFps >= 80, JSON.stringify(r));
     await ctx.close();
   }
 } catch (e) { rec('SCRIPT CRASH', false, e.stack); }

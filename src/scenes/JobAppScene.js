@@ -1,7 +1,8 @@
 // JobAppScene: phone job app overlay (J). OWNER: JOBS specialist.
 //
-// Opened with J (GameScene pauses Game and hides the HUD like Overlay). Tabs 5-7 (Bills, Loans = Kvikke Kasper, Bets only with the gambling option) are economy-owned, see finRows(). Four career tabs (the fourth is TASKS: the active list with
-// track / abandon, plus a "Nearby" list of gigs, courier offers, taxi stands, bus lines, events and challenges with accept):
+// Opened with J (GameScene pauses Game and hides the HUD like Overlay). Bills, Loans and optional Bets use finRows().
+// Rent uses EconomySystem.fleet for nearby pickup. The fourth tab is TASKS: the active list with
+// track / abandon, plus a "Nearby" list of gigs, courier offers, taxi stands, bus lines, events and challenges with accept.
 //   Courier ("Bybud"): list of order offers from real Aarhus restaurants to home addresses; Enter accepts, D declines.
 //   Taxi (company taxi): sign up, start a shift (a taxi waits at the nearest stand), end it.
 //   Bus (real Aarhus routes): sign up, pick a route (list sorted by distance to its first stop), start a shift.
@@ -13,17 +14,19 @@ import { bus, EV } from '../core/events.js';
 import { C, S, txt, panel, ensureFonts, fmtKr, fmtTime } from '../ui/theme.js';
 import { GAME_W, GAME_H } from '../config.js';
 import { COURIER, TAXI, BUS, CAREER_NAMES } from '../data/missions.js';
+import { SOS } from '../data/roadside.js';
 import { TASKS } from '../data/tasks.js';
 import { fmtMetres } from '../systems/missions/careers/shared.js';
 import { drawTaskIcon } from '../ui/taskIcons.js';
 import { LOAN, BILLS, loanQuote, fmtApr } from '../data/finance.js';
 import { BET } from '../systems/gambling/games.js';
 import { dueLabel } from '../systems/economy/Bills.js';
+import { RENTAL_HOURS } from '../systems/economy/vehicles/VehicleService.js';
 
 const BASE_TABS = ['courier', 'taxi', 'bus', 'tasks', 'bills', 'loans'];
 const FIN = ['bills', 'loans', 'bets'];
-const APPS = { courier: COURIER.appName, taxi: TAXI.company, bus: BUS.company, tasks: 'Tasks', bills: 'Bills', loans: LOAN.brand, bets: 'Bookie Bjarne' };
-const TAB_NAMES = { courier: 'Courier', taxi: 'Taxi', bus: 'Bus', tasks: 'Tasks', bills: 'Bills', loans: 'Loans', bets: 'Bets' };
+const APPS = { courier: COURIER.appName, taxi: TAXI.company, bus: BUS.company, tasks: 'Tasks', bills: 'Bills', loans: LOAN.brand, bets: 'Bookie Bjarne', rent: 'Citywide rentals', sos: SOS.name };
+const TAB_NAMES = { courier: 'Courier', taxi: 'Taxi', bus: 'Bus', tasks: 'Tasks', bills: 'Bills', loans: 'Loans', bets: 'Bets', rent: 'Rent', sos: 'SOS' };
 const W = 600, H = 668, ROWS = 5, ROW_H = 60;
 const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -38,10 +41,11 @@ export class JobAppScene extends Phaser.Scene {
     this.missions = this.ctx.systems.missions;
     this.careers = this.missions.careers;
     this.tab = 0;
-    this.tabs = [...BASE_TABS, ...(this.ctx.systems.gambling ? ['bets'] : [])]; // the betting tab exists only with the gambling option
+    this.tabs = [...BASE_TABS, ...(this.ctx.systems.gambling ? ['bets'] : []), 'sos', 'rent'];
     this.sel = Object.fromEntries(this.tabs.map((t) => [t, 0]));
     this.top = Object.fromEntries(this.tabs.map((t) => [t, 0]));
     this.stakeI = 1;
+    this.rentHoursI = 0;
     if (this.game3.openTab && this.tabs.includes(this.game3.openTab)) { this.tab = this.tabs.indexOf(this.game3.openTab); this.game3.openTab = null; }
     this.msg = '';
     this.add.rectangle(GAME_W / 2, GAME_H / 2, GAME_W, GAME_H, 0x05070b, 0.72);
@@ -58,6 +62,17 @@ export class JobAppScene extends Phaser.Scene {
   rows() {
     const c = this.careers, k = this.tabs[this.tab];
     if (FIN.includes(k)) return this.finRows(k);
+    if (k === 'sos') {
+      const requests = this.ctx.systems.roadside.requests().map((r) => ({
+        ...r, kind: 'recovery', title: r.dispatched ? `Truck on the way · ${r.vehicle.def.name}` : `Call SOS · ${r.vehicle.def.name}`,
+        sub: r.vehicle.rentedBy ? 'Replacement included in rental' : 'Recovery and repair to your home · billed on dispatch',
+        right: r.dispatched ? '' : r.fee ? fmtKr(r.fee) : 'Included',
+      }));
+      if (c.tow.shift) return [...requests, { kind: 'endTow', title: 'End tow shift', sub: 'Completed tows stay paid' }];
+      if (!c.tow.depot) return requests;
+      return [...requests, { kind: 'startTow', title: 'Start a tow shift', sub: `Truck at ${c.tow.depot.name} · ${SOS.towsPerShift} dispatches`, right: `${SOS.pay} kr/tow` }];
+    }
+    if (k === 'rent') return this.ctx.systems.economy.fleet.getDeliveryOffers(RENTAL_HOURS[this.rentHoursI]);
     if (k === 'courier') {
       const cap = this.ctx.player.capacity - this.missions.capacityUsed();
       return c.courier.offers.map((o) => ({
@@ -83,6 +98,12 @@ export class JobAppScene extends Phaser.Scene {
   // ------------------------------------------------------------------ render
   T(x, y, s, o) { const t = txt(this, x, y, s, o); this.layer.add(t); return t; }
 
+  hit(x, y, w, h, act) {
+    const area = this.add.rectangle(x, y, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+    area.on('pointerdown', act);
+    this.layer.add(area);
+  }
+
   render() {
     if (!this.layer) return;
     this.layer.removeAll(true);
@@ -100,37 +121,48 @@ export class JobAppScene extends Phaser.Scene {
       g.fillStyle(on ? C.orange : C.ink2, 1).fillRoundedRect(tx, y0 + 62, tw - 6, 32, 16);
       const cnt = t === 'bills' ? this.ctx.systems.economy.bills.open().length : 0;
       this.T(tx + (tw - 6) / 2, y0 + 70, `${i + 1} ${TAB_NAMES[t]}${cnt ? ` (${cnt})` : ''}`, { size: 12, bold: true, color: on ? S.ink : (t === 'bills' && cnt ? S.red : S.muted), ox: 0.5 });
+      if (t === 'rent' || t === 'sos') this.hit(tx, y0 + 62, tw - 6, 32, () => { this.tab = i; this.msg = ''; this.render(); });
     });
 
     if (key === 'tasks') { this.renderTasks(g); return; }
     if (FIN.includes(key)) { this.renderFin(g, key); return; }
+    if (key === 'rent') { this.renderRentals(g); return; }
 
-    // career header: level, xp, rating
-    const li = c.levelInfo(key);
-    this.T(x0 + 28, y0 + 108, `Level ${li.level}`, { head: true, size: 22, color: S.paper });
-    const bx = x0 + 120, bw = 200;
-    g.fillStyle(C.ink3, 1).fillRoundedRect(bx, y0 + 116, bw, 10, 5);
-    g.fillStyle(C.green, 1).fillRoundedRect(bx, y0 + 116, Math.max(6, bw * li.frac), 10, 5);
-    this.T(bx + bw + 10, y0 + 110, li.next == null ? `${li.xp} XP (max)` : `${li.xp}/${li.next} XP`, { size: 13, color: S.muted });
-    this.T(x0 + 28, y0 + 136, this.perk(key, li.level), { size: 13, color: S.muted });
-    if (key === 'courier') {
-      const r = c.courier.rating, full = Math.round(r);
-      this.T(x0 + 28, y0 + 158, '★'.repeat(full) + '☆'.repeat(5 - full), { size: 20, color: S.gold });
-      this.T(x0 + 150, y0 + 162, `${r.toFixed(1)} rating · ${st.jobs.courier.done} delivered · ${c.courier.targetCount()} orders max`, { size: 13, color: S.muted });
-      const lt = st.jobs.courier.lastTicket;
-      if (lt) this.T(x0 + 28, y0 + 182, `Last fine: ${lt.label} (rating -${lt.drop.toFixed(2)})`, { size: 12, color: S.red || '#ff7a6b' });
+    if (key === 'sos') {
+      const shift = c.tow.shift, stats = st.jobs.tow;
+      this.T(x0 + 28, y0 + 116, shift ? shift.job.stages[shift.job.stageIndex].name : 'Roadside recovery and tow shifts', { head: true, size: 20, color: S.paper });
+      this.T(x0 + 28, y0 + 151, shift ? `${shift.tows}/${SOS.towsPerShift} tows delivered · ${fmtKr(shift.pay)} gross this shift` : `${stats.tows} vehicles recovered on shift · ${fmtKr(stats.earned)} gross pay`, { size: 14, color: S.muted });
+      this.T(x0 + 28, y0 + 195, 'Stop in the marked area and hold still to load or unload.', { size: 14, color: S.paper });
+      drawTaskIcon(g, 'tow', x0 + W - 47, y0 + 129, 13);
     } else {
-      const j = st.jobs[key];
-      this.T(x0 + 28, y0 + 162, key === 'taxi' ? `${j.fares} fares · ${fmtKr(j.earned)} earned · ${j.shifts} shifts` : `${j.stops} stops · ${j.punctual} punctual · ${j.shifts} shifts`, { size: 13, color: S.muted });
-    }
+      // career header: level, xp, rating
+      const li = c.levelInfo(key);
+      this.T(x0 + 28, y0 + 108, `Level ${li.level}`, { head: true, size: 22, color: S.paper });
+      const bx = x0 + 120, bw = 200;
+      g.fillStyle(C.ink3, 1).fillRoundedRect(bx, y0 + 116, bw, 10, 5);
+      g.fillStyle(C.green, 1).fillRoundedRect(bx, y0 + 116, Math.max(6, bw * li.frac), 10, 5);
+      this.T(bx + bw + 10, y0 + 110, li.next == null ? `${li.xp} XP (max)` : `${li.xp}/${li.next} XP`, { size: 13, color: S.muted });
+      this.T(x0 + 28, y0 + 136, this.perk(key, li.level), { size: 13, color: S.muted });
+      if (key === 'courier') {
+        const r = c.courier.rating, full = Math.round(r);
+        this.T(x0 + 28, y0 + 158, '★'.repeat(full) + '☆'.repeat(5 - full), { size: 20, color: S.gold });
+        this.T(x0 + 150, y0 + 162, `${r.toFixed(1)} rating · ${st.jobs.courier.done} delivered · ${c.courier.targetCount()} orders max`, { size: 13, color: S.muted });
+        const lt = st.jobs.courier.lastTicket;
+        if (lt) this.T(x0 + 28, y0 + 182, `Last fine: ${lt.label} (rating -${lt.drop.toFixed(2)})`, { size: 12, color: S.red || '#ff7a6b' });
+      } else {
+        const j = st.jobs[key];
+        this.T(x0 + 28, y0 + 162, key === 'taxi' ? `${j.fares} fares · ${fmtKr(j.earned)} earned · ${j.shifts} shifts` : `${j.stops} stops · ${j.punctual} punctual · ${j.shifts} shifts`, { size: 13, color: S.muted });
+      }
 
-    // status card
-    const cy = y0 + 200;
-    g.fillStyle(C.ink2, 1).fillRoundedRect(x0 + 20, cy, W - 40, 74, 14);
-    const lines = this.status(key);
-    this.T(x0 + 34, cy + 8, lines[0], { bold: true, size: 15, color: lines[3] || S.paper });
-    this.T(x0 + 34, cy + 30, lines[1], { size: 13, color: S.muted });
-    this.T(x0 + 34, cy + 50, lines[2] || '', { size: 13, color: S.muted });
+      // status card
+      const cy = y0 + 200;
+      g.fillStyle(C.ink2, 1).fillRoundedRect(x0 + 20, cy, W - 40, 74, 14);
+      const lines = this.status(key);
+      this.T(x0 + 34, cy + 8, lines[0], { bold: true, size: 15, color: lines[3] || S.paper });
+      this.T(x0 + 34, cy + 30, lines[1], { size: 13, color: S.muted });
+      this.T(x0 + 34, cy + 50, lines[2] || '', { size: 13, color: S.muted });
+
+    }
 
     // list
     const rows = this.rows();
@@ -150,13 +182,68 @@ export class JobAppScene extends Phaser.Scene {
       this.T(x0 + 34, ry + 32, cut(r.sub, r.warn ? 40 : 58), { size: 12, color: S.muted });
       if (r.warn) this.T(x0 + W - 34, ry + 32, r.warn, { size: 12, bold: true, color: S.red, ox: 1 });
       if (r.right) this.T(x0 + W - 34, ry + 8, r.right, { bold: true, size: 16, color: S.gold, ox: 1 });
+      if (key === 'sos' && !r.dispatched) this.hit(x0 + 20, ry, W - 40, ROW_H, () => {
+        this.sel.sos = top + i;
+        this.act();
+        if (!this._closed) this.render();
+      });
     });
     if (rows.length > ROWS) this.T(x0 + W - 28, ly + ROWS * (ROW_H + 4) - 2, `${sel + 1}/${rows.length}`, { size: 12, color: S.muted, ox: 1 });
 
     // footer
-    const hint = key === 'courier' ? 'Up/Down choose · Enter accept · D decline · X abandon job' : 'Up/Down choose · Enter confirm · X abandon job';
+    const hint = key === 'sos' ? 'Up/Down choose · Enter confirm' : key === 'courier' ? 'Up/Down choose · Enter accept · D decline · X abandon job' : 'Up/Down choose · Enter confirm · X abandon job';
     this.T(x0 + W / 2, y0 + H - 50, this.msg || hint, { size: 13, color: this.msg ? S.orange : S.muted, ox: 0.5 });
     this.T(x0 + W / 2, y0 + H - 30, `1-${this.tabs.length} or Left/Right tabs · Esc or J close`, { size: 12, color: S.muted, ox: 0.5 });
+  }
+
+  renderRentals(g) {
+    const { x0, y0 } = this;
+    const rows = this.rows();
+    const sel = Math.min(this.sel.rent, Math.max(0, rows.length - 1));
+    const top = Math.max(sel - ROWS + 1, Math.min(this.top.rent, sel));
+    this.sel.rent = sel;
+    this.top.rent = top;
+    this.T(x0 + 28, y0 + 108, 'Pick up nearby. Rentals return automatically.', { size: 16, color: S.paper });
+    for (const [i, hours] of RENTAL_HOURS.entries()) {
+      const x = x0 + 20 + i * 112, y = y0 + 142, on = i === this.rentHoursI;
+      g.fillStyle(on ? C.orange : C.ink3, 1).fillRoundedRect(x, y, 104, 38, 12);
+      this.T(x + 52, y + 10, `${hours} hours`, { size: 14, bold: true, color: on ? S.ink : S.paper, ox: 0.5 });
+      this.hit(x, y, 104, 38, () => { this.rentHoursI = i; this.msg = ''; this.render(); });
+    }
+    rows.slice(top, top + ROWS).forEach((r, i) => {
+      const x = x0 + 20, y = y0 + 196 + i * (ROW_H + 4), on = top + i === sel;
+      const active = r.minutesLeft !== null;
+      g.fillStyle(on ? C.ink3 : C.ink2, 1).fillRoundedRect(x, y, W - 40, ROW_H, 12);
+      if (on) g.lineStyle(2, C.orange, 1).strokeRoundedRect(x, y, W - 40, ROW_H, 12);
+      this.T(x + 14, y + 8, r.name, { size: 16, bold: true, color: S.paper });
+      this.T(x + 14, y + 33, active ? `${Math.floor(r.minutesLeft / 60)}h ${r.minutesLeft % 60}m left · ${fmtMetres(r.distanceM)} away` : 'Nearby pickup', { size: 13, color: S.muted });
+      this.T(x0 + W - 34, y + 8, fmtKr(r.price), { size: 16, bold: true, color: S.gold, ox: 1 });
+      this.T(x0 + W - 34, y + 33, r.reason ? 'Unavailable' : active ? 'Extend' : 'Rent', { size: 12, color: r.reason ? S.red : S.green, ox: 1 });
+      this.hit(x, y, W - 40, ROW_H, () => { this.sel.rent = top + i; this.msg = ''; this.render(); });
+    });
+    if (rows.length > ROWS) {
+      const x = x0 + W - 120, y = y0 + 518;
+      this.T(x + 46, y + 7, `${sel + 1}/${rows.length}`, { size: 12, color: S.muted, ox: 0.5 });
+      for (const [offset, step, label] of [[0, -1, '▲'], [66, 1, '▼']]) {
+        const next = sel + step;
+        const enabled = next >= 0 && next < rows.length;
+        g.fillStyle(C.ink3, 1).fillRoundedRect(x + offset, y, 26, 28, 6);
+        this.T(x + offset + 13, y + 6, label, { size: 13, color: enabled ? S.paper : S.muted, ox: 0.5 });
+        if (enabled) this.hit(x + offset, y, 26, 28, () => { this.sel.rent = next; this.msg = ''; this.render(); });
+      }
+    }
+    const selected = rows[sel];
+    if (!selected) this.T(x0 + 28, y0 + 210, 'No rentals available.', { size: 16, color: S.muted });
+    const blocked = this.msg || selected?.reason;
+    const details = blocked || (selected?.minutesLeft != null ? 'Extending keeps the vehicle where it is.' : 'Active rentals wait at home after loading a save.');
+    this.T(x0 + 28, y0 + 552, details, { size: 13, color: blocked ? S.orange : S.muted });
+    if (selected && !selected.reason) {
+      const x = x0 + W - 198, y = y0 + 578;
+      g.fillStyle(C.orange, 1).fillRoundedRect(x, y, 170, 40, 12);
+      this.T(x + 85, y + 10, `${selected.minutesLeft != null ? 'Extend' : 'Rent'} · ${fmtKr(selected.price)}`, { size: 15, bold: true, color: S.ink, ox: 0.5 });
+      this.hit(x, y, 170, 40, () => this.act());
+    }
+    this.T(x0 + 28, y0 + H - 27, 'Up/Down choose · +/− hours · Enter confirm · Esc or J close', { size: 12, color: S.muted });
   }
 
   // ------------------------------------------------------------------ tasks tab
@@ -374,10 +461,12 @@ export class JobAppScene extends Phaser.Scene {
     else if (/^(Digit|Numpad)[1-9]$/.test(k) && Number(k.slice(-1)) <= this.tabs.length) this.tab = Number(k.slice(-1)) - 1;
     else if ((k === 'Equal' || k === 'NumpadAdd') && key === 'bets') this.stakeI = Math.min(BET.stakes.length - 1, this.stakeI + 1);
     else if ((k === 'Minus' || k === 'NumpadSubtract') && key === 'bets') this.stakeI = Math.max(0, this.stakeI - 1);
+    else if ((k === 'Equal' || k === 'NumpadAdd') && key === 'rent') this.rentHoursI = Math.min(RENTAL_HOURS.length - 1, this.rentHoursI + 1);
+    else if ((k === 'Minus' || k === 'NumpadSubtract') && key === 'rent') this.rentHoursI = Math.max(0, this.rentHoursI - 1);
     else if (k === 'KeyA' && key === 'bills') { const n = this.ctx.systems.economy.bills.payAll(); this.msg = n ? `Paid ${n} bill${n > 1 ? 's' : ''}` : 'Nothing paid'; }
     else if (k === 'ArrowUp') this.sel[key] = Math.max(0, this.sel[key] - 1);
     else if (k === 'ArrowDown') this.sel[key] = Math.min(Math.max(0, this.rows().length - 1), this.sel[key] + 1);
-    else if (k === 'KeyX') {
+    else if (k === 'KeyX' && key !== 'rent' && key !== 'sos') {
       const r = key === 'tasks' ? this.rows()[this.sel[key]] : null;
       if (key === 'tasks') { if (r?.kind === 'active' && r.job) { this.missions.abandon(r.job); this.msg = `Abandoned: ${this.missions.abandonPenalty(r.job)}`; } }
       else if (this.ctx.state.job) { this.missions.abandon(); this.msg = 'Job abandoned'; }
@@ -385,17 +474,27 @@ export class JobAppScene extends Phaser.Scene {
     else if (k === 'KeyD' && key === 'courier') {
       const r = this.rows()[this.sel[key]];
       if (r) this.careers.courier.decline(r.id);
-    } else if (k === 'Enter' || k === 'NumpadEnter' || k === 'Space') this.act();
+    } else if ((k === 'Enter' || k === 'NumpadEnter' || k === 'Space') && ((key !== 'rent' && key !== 'sos') || !e.repeat)) this.act();
     this.render();
   }
 
   act() {
+    if (this._closed) return;
     const key = this.tabs[this.tab], r = this.rows()[this.sel[key]], c = this.careers;
     if (!r) return;
     let res = { ok: true };
     if (FIN.includes(key)) return this.actFin(r);
+    if (key === 'rent') {
+      const result = this.ctx.systems.economy.fleet.rentNearby(r.type, RENTAL_HOURS[this.rentHoursI]);
+      if (result.ok) this.close();
+      else { this.msg = result.reason; this.render(); }
+      return;
+    }
     if (r.kind === 'active') { if (r.job) { this.missions.track(r.job); this.msg = `Tracking: ${r.job.short || r.job.title}`; } return; }
-    if (r.kind === 'near') res = this.missions.board.acceptEntry(r.entry);
+    if (r.kind === 'recovery') res = this.ctx.systems.roadside.call(r.vehicle);
+    else if (r.kind === 'startTow') res = c.tow.startShift();
+    else if (r.kind === 'endTow') c.tow.endShift();
+    else if (r.kind === 'near') res = this.missions.board.acceptEntry(r.entry);
     else if (r.kind === 'offer') res = c.courier.accept(r.id);
     else if (r.kind === 'signup') { c[key].signUp(); this.msg = 'Signed up'; return; }
     else if (r.kind === 'start') res = c.taxi.startShift();

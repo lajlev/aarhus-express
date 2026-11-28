@@ -50,9 +50,9 @@ export const T = {
   RACK_SIZE: [3, 8],
   RACK_SLOT: 0.72, // m between bikes in a rack
   // ---- mixes (weights) ----
-  TRAFFIC_MIX: { smallcar: 10, van: 2.5, scooter: 3.2, taxi: 2.2, servicevan: 0.7, coupe: 0.6 },
+  TRAFFIC_MIX: { smallcar: 10, van: 2.5, scooter: 3.2, taxi: 2.2, servicevan: 0.7, coupe: 0.6, electriccar: 2.4, stationcar: 2.2, motorbike: 0.8 },
   CYCLE_MIX: { bike: 8, cargobike: 2.4 }, // cargo bike ~23% of cyclists (was ~7% of all traffic)
-  PARK_MIX: { smallcar: 8, van: 2.2, scooter: 3.0, bike: 3.4, cargobike: 2.4, taxi: 0.9, servicevan: 0.7, coupe: 0.4 },
+  PARK_MIX: { smallcar: 8, van: 2.2, scooter: 3.0, bike: 3.4, cargobike: 2.4, taxi: 0.9, servicevan: 0.7, coupe: 0.4, electriccar: 2.0, stationcar: 1.8, motorbike: 0.7 },
 };
 
 /** Fixed paint per type (otherwise random PAINT). */

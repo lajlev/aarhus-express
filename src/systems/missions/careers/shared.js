@@ -12,6 +12,7 @@ export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DEFAULTS = () => ({
   courier: { xp: 0, rating: 4.0, scores: [], decisions: [], done: 0, failed: 0, declined: 0, earned: 0 },
   taxi: { signed: false, xp: 0, shifts: 0, fares: 0, earned: 0, best: 0 },
+  tow: { shifts: 0, tows: 0, earned: 0 },
   bus: { signed: false, xp: 0, shifts: 0, stops: 0, earned: 0, punctual: 0 },
 });
 

@@ -18,7 +18,14 @@ function carTexture(scene, key, def, opts = {}) {
   // side shading
   g.fillStyle(0x000000, 0.12).fillRect(pad + r, pad + W - W * 0.14, L - 2 * r, W * 0.14);
   g.fillStyle(0xffffff, 0.35).fillRect(pad + r, pad, L - 2 * r, W * 0.1);
-  if (opts.van) {
+  if (opts.flatbed) {
+    g.fillStyle(0x303639, 1).fillRect(pad + L * 0.04, pad + W * 0.11, L * 0.62, W * 0.78);
+    g.fillStyle(0x53585b, 1);
+    for (let i = 1; i <= 8; i++) g.fillRect(pad + L * (0.04 + i * 0.065), pad + W * 0.11, 2, W * 0.78);
+    g.fillStyle(0x233540, 1).fillRect(pad + L * 0.86, pad + W * 0.1, L * 0.10, W * 0.8);
+    g.fillStyle(0xffab27, 1).fillRect(pad + L * 0.65, pad + W * 0.15, L * 0.04, W * 0.7);
+    g.lineStyle(2, 0x8e1c16, 1).strokeCircle(pad + L * 0.77, pad + W * 0.5, W * 0.19);
+  } else if (opts.van) {
     // cab + cargo box
     g.fillStyle(0x1f2a33, 1).fillRoundedRect(pad + L * 0.74, pad + W * 0.12, L * 0.12, W * 0.76, 4);
     g.fillStyle(0xd9d9d9, 1).fillRect(pad + L * 0.05, pad + W * 0.08, L * 0.64, W * 0.84);
@@ -44,7 +51,7 @@ function carTexture(scene, key, def, opts = {}) {
   g.destroy();
 }
 
-function bikeTexture(scene, key, def, cargo) {
+function bikeTexture(scene, key, def, cargo, body = 0xeeeeee) {
   const L = def.length * S, W = def.width * S;
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
   const pad = 2, cy = pad + W / 2;
@@ -56,7 +63,7 @@ function bikeTexture(scene, key, def, cargo) {
     g.lineStyle(2, 0x9a9a9a, 1).strokeRoundedRect(pad + L * 0.52, pad, L * 0.46, W, 5);
     g.fillStyle(0xcfcfcf, 1).fillRect(pad + L * 0.12, cy - 3, L * 0.42, 6);
   } else {
-    g.fillStyle(0xeeeeee, 1).fillRoundedRect(pad + L * 0.12, cy - W * 0.32, L * 0.7, W * 0.64, 8);
+    g.fillStyle(body, 1).fillRoundedRect(pad + L * 0.12, cy - W * 0.32, L * 0.7, W * 0.64, 8);
     g.fillStyle(0x333333, 1).fillRoundedRect(pad + L * 0.2, cy - W * 0.18, L * 0.32, W * 0.36, 5); // seat
   }
   // handlebar
@@ -102,7 +109,14 @@ export function generateTextures(scene) {
     if (scene.textures.exists(def.tex)) continue;
     if (id === 'cargobike') bikeTexture(scene, def.tex, def, true);
     else if (id === 'bike') { bikeTexture(scene, def.tex, def, false); bikeTexture(scene, 'veh-bike-rider', def, false); }
-    else if (id === 'scooter') bikeTexture(scene, def.tex, def, false);
+    else if (id === 'scooter' || def.motorcycle) {
+      const paint = def.motorcycle ? 0xcf632c : 0x229b99;
+      bikeTexture(scene, def.tex, def, false, paint);
+      bikeTexture(scene, def.riderTex, def, false, paint);
+    }
+    else if (id === 'electriccar') carTexture(scene, def.tex, def, { body: 0x9cc840, roof: 0x222932 });
+    else if (id === 'towtruck') carTexture(scene, def.tex, def, { body: 0xeaa21b, flatbed: true });
+    else if (id === 'stationcar') carTexture(scene, def.tex, def, { body: 0x823047, roof: 0x9b3c53 });
     else carTexture(scene, def.tex, def, { van: id === 'van', police: id === 'police', body: id === 'police' ? 0xf7f7f7 : 0xf0f0f0, stripe: id === 'coupe' });
   }
   { // programmatic bike-rack fallback: concrete strip with hoops
@@ -143,14 +157,20 @@ const imgKey = (group, id) => `art:${group}:${id}`;
 // texture key -> [manifest vehicle id, length m, max width m, look]
 const VEHICLE_ART = {
   'veh-smallcar': ['hatchback', 4.0, 1.85, 'paint'],
+  'veh-electriccar': ['electric_citycar', VEHICLES.electriccar.length, VEHICLES.electriccar.width, 'color'],
+  'veh-stationcar': ['stationcar', VEHICLES.stationcar.length, VEHICLES.stationcar.width, 'color'],
   'veh-van': ['delivery_van', 5.3, 2.1, 'paint'],
   'veh-coupe': ['hatchback', 4.3, 1.9, 'paint'],
   'veh-police': ['police_car', 4.7, 1.95, 'color'],
   'veh-scooter': ['scooter', 1.9, 0.8, 'color'],
+  'veh-scooter-rider': ['scooter_rider', 1.9, 0.8, 'color'],
+  'veh-motorbike': ['motorbike', VEHICLES.motorbike.length, VEHICLES.motorbike.width, 'color'],
+  'veh-motorbike-rider': ['motorbike_rider', VEHICLES.motorbike.length, VEHICLES.motorbike.width, 'color'],
   'veh-cargobike': ['cargo_bike', 2.6, 1.0, 'color'],
   'veh-bike': ['city_bike', 1.9, 0.6, 'color'], // parked / empty Danish city bike
   'veh-bike-rider': ['city_bike_rider', 1.9, 0.9, 'color'], // same bike with a cyclist on it
   'veh-wreck': ['hatchback', 4.0, 1.85, 'wreck'],
+  'veh-towtruck': ['towtruck', VEHICLES.towtruck.length, VEHICLES.towtruck.width, 'color'],
   'veh-tram': ['tram', 24, 2.65, 'color'],
   'veh-bus': ['bus', 12, 2.55, 'color'], // city bus (JOBS); 'bus' vehicle type is registered at runtime by missions/careers/bus.js if data/vehicles.js lacks it
 };

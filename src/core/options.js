@@ -38,7 +38,7 @@ export const OPTION_INFO = [
   },
   {
     id: 'mayhem', label: 'Mayhem', tag: 'Mayhem',
-    desc: 'Run over pedestrians and blow up cars with no penalty. Off: wrecks are towed, injuries fined.',
+    desc: 'Run over pedestrians and blow up cars with no penalty. Off: crashes can disable vehicles, injuries are fined.',
   },
   {
     id: 'infiniteMoney', label: 'Infinite money', tag: 'Cheat: infinite money', group: 'comfort',
@@ -72,12 +72,6 @@ export const OPTION_GROUPS = [
 
 export const noOptions = () => Object.fromEntries(OPTION_INFO.map((o) => [o.id, false]));
 export const allOptions = () => ({ ...noOptions(), theft: true, criminalMissions: true, mayhem: true }); // legacy saves: the old crime game, no cheats
-
-/** Tunables of the realistic (mayhem-off) rules. */
-export const REALISTIC = {
-  towFee: 300, // kr, charged once via REQUEST_PAY reason 'tow'
-  towDelaySec: 6, // seconds between the breakdown and the tow truck finishing
-};
 
 /** Read one option of the live session (false when no game is running). */
 export function opt(name) {

@@ -36,6 +36,8 @@ export const suites = [
   { name: 'mobile-controls', file: 'scripts/mobile-controls-test.mjs', server: true, tags: ['full', 'mobile'], covers: ['src/ui/MobileControls.js', 'src/ui/mobile-controls.css', 'scripts/mobile-controls-test.mjs', 'src/main.js', 'index.html'], maxScale: 1, timeoutMs: 120000 },
 
   // ---- area suites
+  { name: 'roadside', file: 'scripts/roadside-test.mjs', server: true, tags: ['full', 'realistic', 'classic', 'missions', 'traffic', 'economy'], covers: [...CORE, ...ECON, ...TRAFFIC, ...MISSIONS, ...UI, 'src/data/roadside.js', 'src/systems/RoadsideSystem.js', 'scripts/roadside-test.mjs'], maxScale: 10, timeoutMs: 180000 },
+  { name: 'rentals', file: 'scripts/rentals-test.mjs', server: true, tags: ['full', 'realistic', 'classic', 'economy'], covers: [...ECON, 'src/scenes/JobAppScene.js', 'scripts/rentals-test.mjs'], maxScale: 10, timeoutMs: 120000 },
   { name: 'realistic-loop', file: 'scripts/realistic-loop.mjs', server: true, args: ['{url}', '{shots}'], tags: ['full', 'realistic', 'economy', 'missions'], covers: [...CORE, ...ECON, ...MISSIONS, 'src/systems/missions/**', 'src/data/home.js', 'src/scenes/JobAppScene.js', 'src/scenes/HUDScene.js', 'src/scenes/NewGameScene.js'], maxScale: 10, timeoutMs: 360000 },
   { name: 'tasks', file: 'scripts/tasks-test.mjs', server: true, args: ['{url}', '{shots}'], tags: ['full', 'realistic', 'missions'], covers: [...MISSIONS, 'src/ui/taskIcons.js', 'src/scenes/HUDScene.js', 'src/scenes/JobAppScene.js', 'src/scenes/OverlayScene.js'], maxScale: 10, timeoutMs: 300000 },
   { name: 'traffic-rules', file: 'scripts/traffic-rules-test.mjs', server: true, args: ['{url}', '{shots}', 'realistic'], tags: ['full', 'realistic', 'traffic'], covers: [...TRAFFIC, 'src/entities/Vehicle.js'], maxScale: 10, timeoutMs: 240000 },
@@ -45,7 +47,9 @@ export const suites = [
   { name: 'e2e-a', file: 'scripts/test/legacy/e2eA.mjs', server: true, tags: ['full', 'realistic', 'classic'], covers: [...CORE, ...ECON, ...MISSIONS, ...TRAFFIC, ...UI], maxScale: 10, timeoutMs: 360000 },
   { name: 'e2e-b', file: 'scripts/test/legacy/e2eB.mjs', server: true, tags: ['full', 'realistic', 'classic'], covers: [...CORE, ...ECON, ...MISSIONS, ...TRAFFIC, ...UI], maxScale: 10, timeoutMs: 360000 },
   { name: 'home', file: 'scripts/test/legacy/home-test.mjs', server: true, tags: ['full', 'realistic', 'economy'], covers: [...ECON, 'src/world/HomeMarker.js', 'src/scenes/OverlayScene.js'], maxScale: 10, timeoutMs: 240000 },
-  { name: 'jobs', file: 'scripts/test/legacy/jobs-test.mjs', server: true, tags: ['full', 'realistic', 'missions'], covers: [...MISSIONS, 'src/scenes/JobAppScene.js', 'src/systems/economy/**'], maxScale: 10, timeoutMs: 240000 },
+  // This legacy play test stages physical stops via teleports and DOM key presses. At x10 the
+  // courier can miss its loading window, which leaves the next exclusive shift blocked.
+  { name: 'jobs', file: 'scripts/test/legacy/jobs-test.mjs', server: true, tags: ['full', 'realistic', 'missions'], covers: [...MISSIONS, 'src/scenes/JobAppScene.js', 'src/systems/economy/**'], maxScale: 5, timeoutMs: 240000 },
   { name: 'classic', file: 'scripts/test/legacy/classic-test.mjs', server: true, tags: ['full', 'classic'], covers: ['src/core/options.js', 'src/systems/PoliceSystem.js', 'src/systems/police/**', ...MISSIONS, 'src/scenes/NewGameScene.js'], maxScale: 10, timeoutMs: 240000 },
   { name: 'skip', file: 'scripts/test/legacy/skip-test.mjs', server: true, tags: ['full', 'realistic'], covers: [...ECON, 'src/systems/missions/**', 'src/scenes/HUDScene.js'], maxScale: 10, timeoutMs: 240000 },
 

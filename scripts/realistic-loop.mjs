@@ -7,6 +7,7 @@ import { chromium } from 'playwright-core';
 import { existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
+import { enterShiftVehicle, stopAtCourierMarker } from './test/lib/game.mjs';
 import { speedUp } from './test/lib/speed.mjs';
 
 const url = process.argv[2] || process.env.TEST_URL || 'http://127.0.0.1:4173/';
@@ -85,7 +86,8 @@ for (let n = 1; n <= 3; n++) {
   const job = await G(() => { const j = window.__game.scene.getScene('Game').ctx.state.job; return j && { title: j.title, reward: j.reward, stages: j.stages.map((s) => ({ x: s.x, y: s.y })) }; });
   check(`order ${n}: accepted from the app`, !!job, job && { title: job.title, reward: job.reward });
   if (!job) break;
-  for (const s of job.stages) { await tp(s.x, s.y); await wait(2600); }
+  await stopAtCourierMarker(page, 0);
+  await stopAtCourierMarker(page, 1);
   const st = await state();
   check(`order ${n}: delivered and paid once`, st.deliveries === n && st.money > m0 && st.money - m0 < 400 && !st.job, { delta: st.money - m0, deliveries: st.deliveries, rating: st.rating });
   if (n === 1) await shot('06-courier-order');
@@ -190,8 +192,8 @@ await press('Enter'); await wait(400); // sign up
 await press('Enter'); await wait(900); // start shift
 const tx = await G(() => { const s = window.__game.scene.getScene('Game').ctx.systems.missions.careers.taxi.shift; return s && { stage: s.stage, stand: s.stand }; });
 check('taxi: signed up, shift started, taxi waits at a stand', !!tx, tx);
-await G(() => { const g = window.__game.scene.getScene('Game'); const p = g.ctx.systems.missions.careers.taxi.shift.vehicle.exitPoint(); g.player.x = p.x; g.player.y = p.y; });
-await wait(300); await press('e', 100); await wait(900);
+await enterShiftVehicle(page, 'taxi');
+await wait(900);
 const inTaxi = await G(() => window.__game.scene.getScene('Game').player.vehicle?.type);
 check('taxi: entered the company taxi', inTaxi === 'taxi', inTaxi);
 await page.waitForFunction(() => { const g = window.__game.scene.getScene('Game'); return g.ctx.systems.missions.offer || g.ctx.state.job; }, null, { timeout: 40000 });
@@ -221,13 +223,9 @@ await press('Enter'); await wait(400); // sign up
 await press('Enter'); await wait(1000); // first route
 const bs = await G(() => { const s = window.__game.scene.getScene('Game').ctx.systems.missions.careers.bus.shift; return s && { route: s.route.ref, stops: s.stops.length }; });
 check('bus: signed up and shift started on a real route', !!bs && bs.stops >= 3, bs);
-let inBus = null;
-for (let attempt = 0; attempt < 3 && inBus !== 'bus'; attempt++) { // setup: a passing car can be nearer to the player than the bus when E is pressed
-  await G(() => { const g = window.__game.scene.getScene('Game'); const p = g.ctx.systems.missions.careers.bus.shift.vehicle.exitPoint(); g.player.x = p.x; g.player.y = p.y; });
-  await wait(300); await press('e', 100); await wait(900);
-  inBus = await G(() => window.__game.scene.getScene('Game').player.vehicle?.type);
-  if (inBus && inBus !== 'bus') await G(() => window.__game.scene.getScene('Game').player.exitVehicle());
-}
+await enterShiftVehicle(page, 'bus');
+await wait(900);
+const inBus = await G(() => window.__game.scene.getScene('Game').player.vehicle?.type);
 check('bus: entered the bus (job vehicle)', inBus === 'bus', inBus);
 for (let i = 1; i <= 3; i++) {
   const st = await G(() => { const j = window.__game.scene.getScene('Game').ctx.state.job; return j && j.stages[j.stageIndex]; });

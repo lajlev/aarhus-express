@@ -1,5 +1,11 @@
 {
   "vehicles": {
+    "towtruck": {
+      "src": "art-source/vehicles/towtruck_trim.png",
+      "game": "art/vehicles/towtruck_64.png",
+      "w": 64,
+      "h": 167
+    },
     "bus": {
       "src": "art-source/vehicles/bus_trim.png",
       "game": "art/vehicles/bus_64.png",
@@ -25,16 +31,34 @@
       "h": 133
     },
     "delivery_van": {
-      "src": "art-source/vehicles/delivery_van_trim.png",
+      "src": "art-source/vehicles/delivery_varevogn_trim.png",
       "game": "art/vehicles/delivery_van_64.png",
       "w": 64,
-      "h": 115
+      "h": 112
+    },
+    "electric_citycar": {
+      "src": "art-source/vehicles/electric_citycar_trim.png",
+      "game": "art/vehicles/electric_citycar_64.png",
+      "w": 64,
+      "h": 90
     },
     "hatchback": {
       "src": "art-source/vehicles/hatchback_trim.png",
       "game": "art/vehicles/hatchback_64.png",
       "w": 64,
       "h": 97
+    },
+    "motorbike": {
+      "src": "art-source/vehicles/motorbike_parked_trim.png",
+      "game": "art/vehicles/motorbike_64.png",
+      "w": 64,
+      "h": 147
+    },
+    "motorbike_rider": {
+      "src": "art-source/vehicles/motorbike_trim.png",
+      "game": "art/vehicles/motorbike_rider_64.png",
+      "w": 64,
+      "h": 145
     },
     "police_car": {
       "src": "art-source/vehicles/police_car_trim.png",
@@ -43,10 +67,22 @@
       "h": 129
     },
     "scooter": {
-      "src": "art-source/vehicles/scooter_trim.png",
+      "src": "art-source/vehicles/byscooter_parked_trim.png",
       "game": "art/vehicles/scooter_64.png",
       "w": 64,
-      "h": 135
+      "h": 165
+    },
+    "scooter_rider": {
+      "src": "art-source/vehicles/byscooter_trim.png",
+      "game": "art/vehicles/scooter_rider_64.png",
+      "w": 64,
+      "h": 144
+    },
+    "stationcar": {
+      "src": "art-source/vehicles/stationcar_trim.png",
+      "game": "art/vehicles/stationcar_64.png",
+      "w": 64,
+      "h": 144
     },
     "tram": {
       "src": "art-source/vehicles/tram_trim.png",

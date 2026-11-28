@@ -8,7 +8,8 @@
  *          shop = { id, name, kind (bicycle|bikeRental|rental|dealer), label, street, district, x, y (pad), buy[], rent[], repair }
  * BUY      economy.fleet.buy(shopId, type): charges price, pushes the type into state.ownedVehicles (one per type) and
  *          spawns the vehicle owned next to the shop. GameScene respawns every owned type at the home door per session.
- * RENT     economy.fleet.rent(shopId, type, days 1..3): spawns it with rentedBy:'player' next to the shop. Rentals are saved in
+ * RENT     rent(shopId, type, days 1..3) parks next to the shop. getDeliveryOffers(hours) and rentNearby(type, hours)
+ *          use the configured rental rates and park near the player. Rentals are saved in
  *          state.economy.rentals [{ uid, type, endsAt (clock min), shop }]; at endsAt the vehicle is removed
  *          (player pushed out if riding) with a pager message. Renting the same type again extends it. After a reload
  *          the still-running rentals are respawned at the home door.
@@ -34,6 +35,11 @@ export const FLEET_TUNING = {
 };
 const kr = (n) => `kr ${Math.round(n).toLocaleString('da-DK')}`;
 const isCar = (type) => !VEHICLES[type]?.bike;
+export const RENTAL_HOURS = [4, 12, 24];
+const DELIVERY_NAME = 'Citywide rentals';
+const isDeliverable = (def) => Number.isFinite(def?.rentPerDay) && def.rentPerDay > 0 && !def.rails && def.stealable !== false;
+const isDry = (world, x, y, r) => !world.isWater(x, y) && !world.isWater(x + r, y)
+  && !world.isWater(x - r, y) && !world.isWater(x, y + r) && !world.isWater(x, y - r);
 
 export class VehicleService {
   constructor(ctx, eco) {
@@ -96,6 +102,26 @@ export class VehicleService {
   _owned(type) { return this.ctx.state.ownedVehicles.includes(type); }
   _rentalOf(type) { return this.ctx.state.economy.rentals.find((r) => r.type === type) || null; }
 
+  getDeliveryOffers(hours = RENTAL_HOURS[0]) {
+    if (!RENTAL_HOURS.includes(hours)) return [];
+    const p = this.ctx.player;
+    const clock = this.ctx.state.economy.clock;
+    const catalog = Object.entries(VEHICLES)
+      .filter(([, def]) => isDeliverable(def))
+      .sort(([, a], [, b]) => a.rentPerDay - b.rentPerDay);
+    return catalog.map(([type, def]) => {
+      const rental = this._rentalOf(type);
+      const vehicle = rental?.endsAt > clock ? this._liveVehicle(rental) : null;
+      const price = this._rentalPrice(def, hours / 24);
+      return {
+        type, name: def.name, price,
+        reason: this._rentalBlock(type, price),
+        minutesLeft: vehicle ? Math.ceil(rental.endsAt - clock) : null,
+        distanceM: vehicle ? Math.round(Math.hypot(vehicle.x - p.px, vehicle.y - p.py) / PX) : null,
+      };
+    });
+  }
+
   /** Rows the dealer overlay shows. */
   getOffers(shop) {
     const money = this.eco.getMoney(), rows = [];
@@ -146,29 +172,81 @@ export class VehicleService {
   }
 
   rent(shopId, type, days = 1) {
-    const fail = (reason) => { bus.emit(ECON_EV.BUY_FAILED, { id: type, reason }); return { ok: false, reason }; };
     const shop = this.getShop(shopId), def = VEHICLES[type];
     days = Math.max(1, Math.min(FLEET_TUNING.maxRentDays, Math.round(days) || 1));
-    if (!shop || !def || !(shop.rent || []).includes(type)) return fail('Not for rent here');
-    const block = this._licenceBlock(type);
-    if (block) return fail(block);
-    const price = def.rentPerDay * days;
-    if (this.eco.getMoney() < price) return fail('Not enough money');
-    this.eco.pay(-price, `rental: ${def.name}`, 'vehicles');
-    const e = this.ctx.state.economy, clock = e.clock;
+    if (!shop || !def || !(shop.rent || []).includes(type)) return this._rentalFailure(type, 'Not for rent here');
+    return this._bookRental(type, days, `${days} day${days > 1 ? 's' : ''}`, shop.name,
+      () => this._spawnNear(type, shop.x, shop.y, { rentedBy: 'player' }));
+  }
+
+  rentNearby(type, hours = RENTAL_HOURS[0]) {
+    const def = VEHICLES[type];
+    if (!isDeliverable(def) || !RENTAL_HOURS.includes(hours)) return this._rentalFailure(type, 'Rental offer unavailable');
+    return this._bookRental(type, hours / 24, `${hours} hours`, DELIVERY_NAME, () => {
+      const spot = this._deliverySpot(def);
+      return spot && this.ctx.spawnVehicle(type, spot.x, spot.y, { angle: spot.angle, rentedBy: 'player' });
+    });
+  }
+
+  _deliverySpot(def) {
+    const { world, player, vehicles } = this.ctx;
+    const radius = Math.hypot(def.length, def.width) * PX / 2;
+    const originX = player.px, originY = player.py;
+    for (let distance = radius + 2 * PX; distance <= 50 * PX; distance += 2 * PX) {
+      for (let i = 0; i < 12; i++) {
+        const angle = player.angle + i * Math.PI / 6;
+        const x = originX + Math.cos(angle) * distance, y = originY + Math.sin(angle) * distance;
+        if (world.isBuilding(x, y) || !isDry(world, x, y, radius) || world.pushOut(x, y, radius).hit) continue;
+        if (!world.lineOfSight(originX, originY, x, y)) continue;
+        if (vehicles.some((v) => !v.destroyed && Math.hypot(v.x - x, v.y - y) < v.boundR + radius + PX)) continue;
+        return { x, y, angle };
+      }
+    }
+    return null;
+  }
+
+  _rentalPrice(def, days) { return Math.ceil(def.rentPerDay * days); }
+
+  _rentalBlock(type, price) {
+    return this._licenceBlock(type) || (this.eco.canAfford(price) ? '' : 'Not enough money');
+  }
+
+  _rentalFailure(type, reason) {
+    bus.emit(ECON_EV.BUY_FAILED, { id: type, reason });
+    return { ok: false, reason };
+  }
+
+  _bookRental(type, days, duration, shop, spawn) {
+    const def = VEHICLES[type];
+    const price = this._rentalPrice(def, days);
+    const block = this._rentalBlock(type, price);
+    if (block) return this._rentalFailure(type, block);
+    const e = this.ctx.state.economy;
     let r = this._rentalOf(type);
-    if (r && this._liveVehicle(r)) {
+    const previous = r && this._liveVehicle(r);
+    const extended = !!previous && r.endsAt > e.clock;
+    if (extended) {
       r.endsAt += days * MIN_PER_DAY;
       r.warned = false;
     } else {
+      let vehicle;
+      try { vehicle = spawn(); } catch (err) {
+        console.warn('rent spawn failed', err);
+        return this._rentalFailure(type, 'Pickup is unavailable. Try again.');
+      }
+      if (!vehicle) return this._rentalFailure(type, 'No pickup space. Move to an open spot and try again.');
+      if (previous) this.ctx.removeVehicle(previous);
       if (r) e.rentals.splice(e.rentals.indexOf(r), 1);
-      r = { uid: e.rentalSeq++, type, endsAt: clock + days * MIN_PER_DAY, shop: shop.name, warned: false };
+      r = { uid: e.rentalSeq++, type, endsAt: e.clock + days * MIN_PER_DAY, shop, warned: false };
       e.rentals.push(r);
-      try { const v = this._spawnNear(type, shop.x, shop.y, { rentedBy: 'player' }); v._rentalUid = r.uid; } catch (err) { console.warn('rent spawn failed', err); }
+      vehicle._rentalUid = r.uid;
     }
-    bus.emit(ECON_EV.VEHICLE_RENTED, { type, days, price, shop: shop.name, endsAt: r.endsAt });
-    pager(`Rented a ${def.name.toLowerCase()} for ${days} day${days > 1 ? 's' : ''} (${kr(price)}). It is waiting outside ${shop.name} and goes back automatically when the rental ends.`, 'info', shop.name);
-    return { ok: true };
+    this.eco.pay(-price, `rental: ${def.name}`, 'vehicles');
+    bus.emit(ECON_EV.VEHICLE_RENTED, { type, days, price, shop, endsAt: r.endsAt });
+    const pickup = extended ? 'It stays where you parked it.' : shop === DELIVERY_NAME ? 'It is parked nearby.' : `It is waiting outside ${shop}.`;
+    pager(`${extended ? 'Extended' : 'Rented'} your ${def.name.toLowerCase()} for ${duration} (${kr(price)}). ${pickup} It returns automatically when time is up.`, 'info', shop);
+    bus.emit(EV.REQUEST_SAVE, {});
+    return { ok: true, extended };
   }
 
   _liveVehicle(r) { return this.ctx.vehicles.find((v) => v._rentalUid === r.uid && !v.destroyed) || null; }
@@ -276,7 +354,7 @@ export class VehicleService {
       this._respawned = true;
       const owned = this.ctx.state.ownedVehicles.length;
       e.rentals.forEach((r, i) => {
-        if (r.endsAt <= e.clock || this._liveVehicle(r) || !this.ctx.home) return;
+        if (r.endsAt <= e.clock || this._liveVehicle(r) || !this.ctx.home || !VEHICLES[r.type]) return;
         const slot = this._slot(owned + i);
         const v = this.ctx.spawnVehicle(r.type, slot.x, slot.y, { angle: slot.angle, rentedBy: 'player' });
         v._rentalUid = r.uid;
@@ -290,10 +368,10 @@ export class VehicleService {
         if (v) this.ctx.removeVehicle(v);
         e.rentals.splice(i, 1);
         bus.emit(ECON_EV.RENTAL_ENDED, { type: r.type, shop: r.shop });
-        pager(`Your rented ${VEHICLES[r.type]?.name.toLowerCase() || r.type} was returned to ${r.shop}. Rent it again any time.`, 'info', r.shop);
+        pager(`Your rented ${VEHICLES[r.type]?.name.toLowerCase() || r.type} was returned automatically. Rent it again any time.`, 'info', r.shop);
       } else if (left <= 60 && !r.warned) {
         r.warned = true;
-        pager(`Your rented ${VEHICLES[r.type]?.name.toLowerCase() || r.type} must be back at ${r.shop} in about an hour. It returns by itself.`, 'warn', r.shop);
+        pager(`Your rented ${VEHICLES[r.type]?.name.toLowerCase() || r.type} returns automatically in about an hour.`, 'warn', r.shop);
       }
     }
   }

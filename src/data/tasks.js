@@ -38,6 +38,7 @@ export const TASK_TYPES = {
   gig: { label: 'Street gig', color: 0x4cc38a, css: '#4CC38A' },
   courier: { label: 'Courier order', color: 0x4da3ff, css: '#4DA3FF' },
   taxi: { label: 'Taxi', color: 0xf2cf3a, css: '#F2CF3A' },
+  tow: { label: 'SOS tow shift', color: 0xffa128, css: '#FFA128' },
   bus: { label: 'Bus', color: 0xc9d1e0, css: '#C9D1E0' },
   event: { label: 'City event', color: 0xe05cff, css: '#E05CFF' },
   challenge: { label: 'Challenge', color: 0xff6a2b, css: '#FF6A2B' },
