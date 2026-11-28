@@ -104,11 +104,13 @@ art-source/                       full-size originals (not shipped)
 - Use OpenAI images (`OPENAI_API_KEY` from the environment; **never print, log or commit keys**). `gpt-image-1.5` with `background: transparent` for sprites, and `gpt-image-2` for opaque roofs, tiles and key art. The Gemini key on this machine is invalid.
 - Put originals in `art-source/`, game sizes in `public/art/`, and add entries to `manifest.json` and `README.md` there. Keep `public/art` small, because it ships in `dist/`.
 
-## Working with multiple agents
+## Team and routing
 
-When several agents (Claude and/or Codex) work at the same time:
+Use [TEAM.md](TEAM.md) for the roster, file handoffs, and test suites. Route each delegated task to **Codex → Claude Code → Antigravity**. Move to the next provider only when the previous one is busy, fails, or is unavailable. Include the Beads ID in every brief.
 
-- Follow the **file ownership** table in `ARCHITECTURE.md`. The shared files (`state.js`, `events.js`, `options.js`, `GameScene`, `Player`, `Vehicle`, `main.js`) are **lead-only**: specialists send change requests instead of editing them. Edit only your area, coordinate through events and public APIs, and write change requests for files you don't own instead of editing them.
+When several agents work at the same time:
+
+- Follow the **file ownership** table in `ARCHITECTURE.md`. The shared files (`state.js`, `events.js`, `options.js`, `GameScene`, `Player`, `Vehicle`, `main.js`) are **lead-only**. Edit only your assigned files, coordinate through events and public APIs, and send change requests to the owner of any other file. Assign one writer per file at a time.
 - Give each agent its **own dev port** (`npx vite --port 51xx --strictPort --host 127.0.0.1`) and **its own build dir** (`npx vite build --outDir <tmp dir>`). Don't run plain `npm run build` in parallel, because it writes the shared `dist/`.
 - Stop any server you start. Don't kill servers you didn't start.
 - Phaser and game-mechanics guidance for specialist agents is in `.claude/agents/phaser-game-dev.md`.
@@ -118,7 +120,8 @@ When several agents (Claude and/or Codex) work at the same time:
 - This folder **is a git repository**. Don't commit, push or change branches unless the user asks. Read-only git (`git diff`, `git status`, `git ls-files`) is fine and `npm run test:changed` uses it.
 - The parent folder `/Users/lajlev/Sites/lillefar/` contains other unrelated projects. Stay inside `aarhus-express/`.
 - `node_modules/`, `dist/` and `screenshots/` are ignored, and `public/maps/aarhus.json` is generated.
-## Shared task tracking and delegation (Codex + Claude Code)
+
+## Shared task tracking and delegation
 
 This project uses **Beads (`bd`)** as the shared source of truth for coding tasks.
 
@@ -126,4 +129,4 @@ This project uses **Beads (`bd`)** as the shared source of truth for coding task
 - For each implementation task, delegate at least one independent, bounded work or verification slice to a subagent when the current agent surface supports subagents. Prefer the cheapest available model and role that can competently complete the slice (for example, `explore` for lookup, `test-engineer` for tests, or `verifier` for review). Do not use an incapable model for a task that requires more capability. If subagents are unavailable or the task is too small or unsafe to split, note that in the Beads issue and proceed without fabricating delegation.
 - Use the Beads issue as the coordination anchor: include its ID in delegated tasks, ask subagents to report findings and evidence, and avoid concurrent edits to the same files without explicit coordination.
 - Update issue status as work proceeds; close it only after verification. Before handoff, leave a clear status and next step. Run `bd sync` only when remote synchronization is configured, available, and authorized. Never commit or push unless explicitly requested.
-- Both tools share this policy because `CLAUDE.md` imports `AGENTS.md`. Run `bd prime` after context recovery and `bd ready` to find unblocked work.
+- All three providers follow this policy. `CLAUDE.md` imports `AGENTS.md`. Run `bd prime` after context recovery and `bd ready` to find unblocked work.
